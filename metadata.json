@@ -1,0 +1,6 @@
+{
+  "name": "MOOD",
+  "description": "MOOD — Social network with live Mood Filtering for text, photo, and video stories, friends, groups, and real-time messaging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
