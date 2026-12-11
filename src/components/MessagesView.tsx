@@ -1,5 +1,6 @@
 import { ArrowLeft, MessageSquarePlus, Search, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { ChatThread, FriendPerson, UserProfile } from '../types/mood';
 import { UserAvatar } from './UserAvatar';
 
@@ -22,6 +23,7 @@ export function MessagesView({
   onStartChatWithFriend,
   onSendMessage,
 }: MessagesViewProps) {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [draft, setDraft] = useState('');
   const [showFriendPicker, setShowFriendPicker] = useState(false);
@@ -29,11 +31,11 @@ export function MessagesView({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const visibleThreads = threads.filter(
-    (t) => t.participantId !== currentUser.id
+    (item) => item.participantId !== currentUser.id
   );
 
-  const filteredThreads = visibleThreads.filter((t) =>
-    t.participantName.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredThreads = visibleThreads.filter((item) =>
+    item.participantName.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const connectedFriends = friends.filter(
@@ -41,7 +43,7 @@ export function MessagesView({
   );
 
   const activeThread =
-    visibleThreads.find((t) => t.id === activeThreadId) ?? null;
+    visibleThreads.find((item) => item.id === activeThreadId) ?? null;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -59,20 +61,20 @@ export function MessagesView({
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[540px] shadow-xs dark:shadow-none">
       {/* Chat List Column */}
       <div
-        className={`md:col-span-5 border-r border-slate-200 dark:border-slate-800/90 flex flex-col ${
+        className={`md:col-span-5 md:border-e border-slate-200 dark:border-slate-800/90 flex flex-col ${
           activeThread ? 'hidden md:flex' : 'flex'
         }`}
       >
         <div className="p-4 border-b border-slate-200 dark:border-slate-800/80 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-              Messages
+              {t.messages.title}
             </h2>
             <button
               type="button"
               onClick={() => setShowFriendPicker((prev) => !prev)}
-              aria-label={showFriendPicker ? 'Close friend list' : 'New message to a friend'}
-              title="Message a friend"
+              aria-label={showFriendPicker ? t.messages.close : t.messages.newChat}
+              title={t.messages.chooseFriend}
               className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                 showFriendPicker
                   ? 'bg-blue-600 text-white border-blue-500'
@@ -82,12 +84,15 @@ export function MessagesView({
               {showFriendPicker ? (
                 <>
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Close</span>
+                  <span>{t.messages.close}</span>
                 </>
               ) : (
                 <>
-                  <MessageSquarePlus className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" aria-hidden="true" />
-                  <span>New Chat</span>
+                  <MessageSquarePlus
+                    className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400"
+                    aria-hidden="true"
+                  />
+                  <span>{t.messages.newChat}</span>
                 </>
               )}
             </button>
@@ -96,11 +101,11 @@ export function MessagesView({
           {showFriendPicker ? (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] p-2 space-y-1 max-h-48 overflow-y-auto">
               <div className="px-2 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Choose a friend to message
+                {t.messages.chooseFriend}
               </div>
               {connectedFriends.length === 0 ? (
                 <p className="px-2 py-2 text-xs text-slate-500">
-                  Accept or add friends in the Friends tab first.
+                  {t.messages.noFriendsYet}
                 </p>
               ) : (
                 connectedFriends.map((friend) => (
@@ -111,7 +116,7 @@ export function MessagesView({
                       onStartChatWithFriend(friend);
                       setShowFriendPicker(false);
                     }}
-                    className="w-full p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800/70 flex items-center gap-2.5 text-left transition-colors"
+                    className="w-full p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800/70 flex items-center gap-2.5 text-start transition-colors"
                   >
                     <UserAvatar
                       src={friend.avatarUrl}
@@ -134,15 +139,16 @@ export function MessagesView({
           ) : (
             <div className="relative">
               <Search
-                className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 type="text"
+                dir="auto"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search chats..."
-                className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder={t.messages.searchChats}
+                className="w-full h-10 ps-9 pe-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           )}
@@ -151,7 +157,7 @@ export function MessagesView({
         <div className="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800/60">
           {filteredThreads.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              No matching conversations. Click &quot;New Chat&quot; to message a friend.
+              {t.messages.noConversations}
             </div>
           ) : (
             filteredThreads.map((thread) => {
@@ -163,7 +169,7 @@ export function MessagesView({
                   key={thread.id}
                   type="button"
                   onClick={() => onSelectThread(thread.id)}
-                  className={`w-full text-left p-4 flex items-center gap-3 transition-colors ${
+                  className={`w-full text-start p-4 flex items-center gap-3 transition-colors ${
                     isSelected
                       ? 'bg-blue-500/10 dark:bg-blue-600/15'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
@@ -195,9 +201,9 @@ export function MessagesView({
                       >
                         {lastMsg
                           ? lastMsg.senderId === currentUser.id
-                            ? `You: ${lastMsg.text}`
+                            ? `${t.messages.youPrefix} ${lastMsg.text}`
                             : lastMsg.text
-                          : thread.lastMessageText || 'Start a conversation'}
+                          : thread.lastMessageText || t.messages.startConversation}
                       </p>
                       {thread.unreadCount > 0 && (
                         <span className="h-5 min-w-5 px-1.5 rounded-full bg-blue-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center shrink-0">
@@ -222,10 +228,10 @@ export function MessagesView({
         {!activeThread ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
             <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              Select a friend to open a 1-to-1 chat
+              {t.messages.selectFriendPrompt}
             </p>
             <p className="text-xs text-slate-500 mt-1">
-              Send a message or click New Chat to start a conversation.
+              {t.messages.selectFriendHint}
             </p>
           </div>
         ) : (
@@ -235,10 +241,10 @@ export function MessagesView({
               <button
                 type="button"
                 onClick={() => onSelectThread(null)}
-                aria-label="Back to chat list"
+                aria-label={t.messages.backToList}
                 className="md:hidden min-h-[40px] min-w-[40px] rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
               </button>
 
               <UserAvatar
@@ -252,7 +258,7 @@ export function MessagesView({
                   {activeThread.participantName}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {activeThread.online ? 'Active now' : 'Offline'}
+                  {activeThread.online ? t.messages.activeNow : t.messages.offline}
                   <span aria-hidden="true"> · </span>
                   {activeThread.participantCity}
                 </div>
@@ -271,14 +277,14 @@ export function MessagesView({
                     <div
                       className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                         isMine
-                          ? 'bg-blue-600 text-white rounded-br-xs'
-                          : 'bg-white dark:bg-[#1C2331] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-bl-xs'
+                          ? 'bg-blue-600 text-white rounded-ee-xs'
+                          : 'bg-white dark:bg-[#1C2331] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-es-xs'
                       }`}
                     >
                       <p dir="auto">{msg.text}</p>
                       <div
                         className={`mt-1 text-[10px] font-mono ${
-                          isMine ? 'text-blue-100/80 text-right' : 'text-slate-400'
+                          isMine ? 'text-blue-100/80 text-end' : 'text-slate-400'
                         }`}
                       >
                         {msg.timestamp}
@@ -301,17 +307,17 @@ export function MessagesView({
                 dir="auto"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Message ${activeThread.participantName.split(' ')[0]}...`}
+                placeholder={`${t.messages.placeholderPrefix} ${activeThread.participantName.split(' ')[0]}...`}
                 className="flex-1 h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="submit"
                 disabled={!draft.trim()}
-                aria-label="Send message"
+                aria-label={t.messages.send}
                 className="min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Send</span>
+                <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.messages.send}</span>
               </button>
             </form>
           </>

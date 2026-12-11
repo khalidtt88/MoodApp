@@ -1,6 +1,7 @@
 import { Camera, ChevronRight, Code2, Edit3, LogOut, MapPin, Phone, Settings, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { MOOD_OPTIONS } from '../data/moroccanSeed';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { MoodPost, UserProfile } from '../types/mood';
 import { compressImageFile } from '../utils/imageCompress';
 import { AboutDeveloperView } from './AboutDeveloperView';
@@ -27,6 +28,7 @@ export function ProfileView({
   onDeletePost,
   onLogout,
 }: ProfileViewProps) {
+  const { t } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [subView, setSubView] = useState<'main' | 'settings' | 'about'>('main');
   const [aboutReturnTo, setAboutReturnTo] = useState<'main' | 'settings'>('main');
@@ -84,7 +86,11 @@ export function ProfileView({
     return (
       <AboutDeveloperView
         onBack={() => setSubView(aboutReturnTo)}
-        backLabel={aboutReturnTo === 'settings' ? 'Back to Settings' : 'Back to Profile'}
+        backLabel={
+          aboutReturnTo === 'settings'
+            ? t.about.backToSettings
+            : t.settings.backToProfile
+        }
       />
     );
   }
@@ -113,10 +119,12 @@ export function ProfileView({
                     <MapPin className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
                     <span>{currentUser.city}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono">
-                    <Phone className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
-                    <span>{currentUser.phone}</span>
-                  </span>
+                  {currentUser.phone && (
+                    <span dir="ltr" className="inline-flex items-center gap-1 font-mono">
+                      <Phone className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+                      <span>{currentUser.phone}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -128,7 +136,7 @@ export function ProfileView({
                 className="min-h-[40px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Edit Profile</span>
+                <span>{t.profile.editProfile}</span>
               </button>
               <button
                 type="button"
@@ -136,7 +144,7 @@ export function ProfileView({
                 className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0E14] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Settings</span>
+                <span>{t.profile.settings}</span>
               </button>
               <button
                 type="button"
@@ -144,7 +152,7 @@ export function ProfileView({
                 className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0E14] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Log Out</span>
+                <span>{t.profile.logout}</span>
               </button>
             </div>
           </div>
@@ -156,15 +164,15 @@ export function ProfileView({
           <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-3 gap-4 max-w-md font-mono tabular-nums">
             <div>
               <div className="text-lg font-bold text-slate-900 dark:text-white">{myPosts.length}</div>
-              <div className="text-xs font-sans text-slate-500 dark:text-slate-400">My Posts</div>
+              <div className="text-xs font-sans text-slate-500 dark:text-slate-400">{t.profile.myPosts}</div>
             </div>
             <div>
               <div className="text-lg font-bold text-slate-900 dark:text-white">{friendsCount}</div>
-              <div className="text-xs font-sans text-slate-500 dark:text-slate-400">Friends</div>
+              <div className="text-xs font-sans text-slate-500 dark:text-slate-400">{t.profile.friends}</div>
             </div>
             <div>
               <div className="text-lg font-bold text-slate-900 dark:text-white">{groupsCount}</div>
-              <div className="text-xs font-sans text-slate-500 dark:text-slate-400">Groups</div>
+              <div className="text-xs font-sans text-slate-500 dark:text-slate-400">{t.profile.groups}</div>
             </div>
           </div>
         </div>
@@ -172,13 +180,13 @@ export function ProfileView({
 
       {/* Profile Settings */}
       <section
-        aria-label="Profile Settings"
+        aria-label={t.profile.settings}
         className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] overflow-hidden shadow-xs dark:shadow-none"
       >
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800/80 flex items-center gap-2">
           <Settings className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
           <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
-            Settings
+            {t.profile.settings}
           </h3>
         </div>
 
@@ -186,7 +194,7 @@ export function ProfileView({
           <button
             type="button"
             onClick={() => setSubView('settings')}
-            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="h-9 w-9 rounded-xl bg-blue-600/10 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -194,14 +202,14 @@ export function ProfileView({
               </span>
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  App Settings &amp; Updates
+                  {t.profile.appSettingsTitle}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  Version 1.0.0 · Check for Updates
+                  {t.profile.appSettingsSub}
                 </div>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
 
           <button
@@ -210,7 +218,7 @@ export function ProfileView({
               setAboutReturnTo('main');
               setSubView('about');
             }}
-            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-start hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="h-9 w-9 rounded-xl bg-amber-500/15 text-[#A97B16] dark:text-[#E7C25B] flex items-center justify-center shrink-0">
@@ -218,14 +226,14 @@ export function ProfileView({
               </span>
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  About Developer
+                  {t.profile.aboutDevTitle}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  Khalid Attar · Bio &amp; social media links
+                  {t.profile.aboutDevSub}
                 </div>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
       </section>
@@ -234,16 +242,16 @@ export function ProfileView({
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
-            My Posts
+            {t.profile.myPosts}
           </h3>
           <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            {myPosts.length} total
+            {myPosts.length} {t.profile.total}
           </span>
         </div>
 
         {myPosts.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-8 text-center text-sm text-slate-500 dark:text-slate-400 shadow-xs dark:shadow-none">
-            You haven&apos;t published any posts yet. Head to Home Feed to share your mood!
+            {t.profile.noPosts}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -262,7 +270,7 @@ export function ProfileView({
                           <>
                             <span aria-hidden="true"> · </span>
                             <span className={moodMeta.textClass}>
-                              {moodMeta.emoji} {moodMeta.label}
+                              {moodMeta.emoji} {t.moods[moodMeta.id]}
                             </span>
                           </>
                         )}
@@ -270,7 +278,7 @@ export function ProfileView({
                       <button
                         type="button"
                         onClick={() => onDeletePost(post.id)}
-                        aria-label="Delete post"
+                        aria-label={t.profile.deletePost}
                         className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -290,7 +298,7 @@ export function ProfileView({
                       <div className="mt-3 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
                         <img
                           src={post.mediaUrl}
-                          alt="My post media"
+                          alt={t.profile.myPosts}
                           referrerPolicy="no-referrer"
                           className="w-full h-44 object-cover"
                         />
@@ -308,9 +316,9 @@ export function ProfileView({
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/70 flex items-center gap-4 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    <span>{post.likes} likes</span>
-                    <span>{post.comments.length} comments</span>
-                    <span>{post.shares} shares</span>
+                    <span>{post.likes} {t.feed.likes}</span>
+                    <span>{post.comments.length} {t.feed.comments}</span>
+                    <span>{post.shares} {t.feed.shares}</span>
                   </div>
                 </article>
               );
@@ -324,7 +332,7 @@ export function ProfileView({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Edit Profile"
+          aria-label={t.profile.editProfile}
           className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setEditing(false)}
         >
@@ -335,12 +343,12 @@ export function ProfileView({
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                Edit Profile
+                {t.profile.editProfile}
               </h2>
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                aria-label="Close"
+                aria-label={t.story.close}
                 className="min-h-[40px] min-w-[40px] rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center"
               >
                 <X className="h-4 w-4" />
@@ -351,11 +359,11 @@ export function ProfileView({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                aria-label="Upload new profile picture"
+                aria-label={t.profile.changePhoto}
                 className="relative"
               >
                 <UserAvatar src={avatarDraft} name={nameDraft} size="lg" />
-                <span className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-blue-600 border-2 border-white dark:border-[#131822] flex items-center justify-center text-white">
+                <span className="absolute -bottom-1 -end-1 h-7 w-7 rounded-full bg-blue-600 border-2 border-white dark:border-[#131822] flex items-center justify-center text-white">
                   <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </button>
@@ -365,7 +373,7 @@ export function ProfileView({
                   onClick={() => fileInputRef.current?.click()}
                   className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300"
                 >
-                  Change Profile Picture
+                  {t.profile.changePhoto}
                 </button>
                 {avatarDraft && (
                   <button
@@ -373,7 +381,7 @@ export function ProfileView({
                     onClick={() => setAvatarDraft('')}
                     className="text-[11px] font-medium text-slate-500 hover:text-red-500 dark:hover:text-red-400"
                   >
-                    Remove photo
+                    {t.profile.removePhoto}
                   </button>
                 )}
               </div>
@@ -391,11 +399,12 @@ export function ProfileView({
                 htmlFor="edit-profile-name"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                Full Name
+                {t.auth.fullName}
               </label>
               <input
                 id="edit-profile-name"
                 type="text"
+                dir="auto"
                 required
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
@@ -408,11 +417,12 @@ export function ProfileView({
                 htmlFor="edit-profile-city"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                City
+                {t.auth.city}
               </label>
               <input
                 id="edit-profile-city"
                 type="text"
+                dir="auto"
                 value={cityDraft}
                 onChange={(e) => setCityDraft(e.target.value)}
                 className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -424,7 +434,7 @@ export function ProfileView({
                 htmlFor="edit-profile-bio"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                Bio
+                {t.profile.bio}
               </label>
               <textarea
                 id="edit-profile-bio"
@@ -442,13 +452,13 @@ export function ProfileView({
                 onClick={() => setEditing(false)}
                 className="flex-1 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0E14] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-300 transition-colors"
               >
-                Cancel
+                {t.profile.cancel}
               </button>
               <button
                 type="submit"
                 className="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors"
               >
-                Save Profile
+                {t.profile.save}
               </button>
             </div>
           </form>

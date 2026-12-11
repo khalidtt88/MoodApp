@@ -1,4 +1,5 @@
 import { CheckCheck, Heart, MessageCircle, UserPlus, Users } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { NavTab, NotificationItem } from '../types/mood';
 import { UserAvatar } from './UserAvatar';
 
@@ -13,6 +14,7 @@ export function NotificationsView({
   onMarkAllRead,
   onClickNotification,
 }: NotificationsViewProps) {
+  const { t } = useLanguage();
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const renderIcon = (type: NotificationItem['type']) => {
@@ -33,10 +35,10 @@ export function NotificationsView({
       <div className="p-5 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-            Notifications
+            {t.notifications.title}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-            {unreadCount} unread updates
+            {unreadCount} {t.notifications.unreadUpdates}
           </p>
         </div>
 
@@ -46,15 +48,18 @@ export function NotificationsView({
             onClick={onMarkAllRead}
             className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B0E14] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <CheckCheck className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400" aria-hidden="true" />
-            <span>Mark all read</span>
+            <CheckCheck
+              className="h-3.5 w-3.5 text-blue-500 dark:text-blue-400"
+              aria-hidden="true"
+            />
+            <span>{t.notifications.markAllRead}</span>
           </button>
         )}
       </div>
 
       {notifications.length === 0 ? (
         <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          No notifications yet.
+          {t.notifications.empty}
         </div>
       ) : (
         <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
@@ -63,7 +68,7 @@ export function NotificationsView({
               key={item.id}
               type="button"
               onClick={() => onClickNotification(item.id, item.targetTab)}
-              className={`w-full text-left p-4 flex items-start gap-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
+              className={`w-full text-start p-4 flex items-start gap-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
                 !item.read ? 'bg-blue-500/5 dark:bg-blue-600/10' : ''
               }`}
             >
@@ -73,13 +78,16 @@ export function NotificationsView({
                   name={item.actorName}
                   size="md"
                 />
-                <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                <span className="absolute -bottom-1 -end-1 h-5 w-5 rounded-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-slate-700 flex items-center justify-center">
                   {renderIcon(item.type)}
                 </span>
               </div>
 
               <div className="flex-1 min-w-0">
-                <p dir="auto" className="text-sm text-slate-700 dark:text-slate-200 leading-snug">
+                <p
+                  dir="auto"
+                  className="text-sm text-slate-700 dark:text-slate-200 leading-snug"
+                >
                   <strong className="font-semibold text-slate-900 dark:text-white">
                     {item.actorName}
                   </strong>{' '}
@@ -90,7 +98,9 @@ export function NotificationsView({
                   {!item.read && (
                     <>
                       <span aria-hidden="true"> · </span>
-                      <span className="text-blue-600 dark:text-blue-400 font-medium">Unread</span>
+                      <span className="text-blue-600 dark:text-blue-400 font-medium">
+                        {t.notifications.unread}
+                      </span>
                     </>
                   )}
                 </div>

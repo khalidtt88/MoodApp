@@ -14,6 +14,7 @@ import {
   PHOTO_ATLAS_SUNSET,
   PHOTO_CHEFCHAOUEN,
 } from '../data/moroccanSeed';
+import { useLanguage } from '../i18n/LanguageContext';
 import type {
   MoodPost,
   MoodType,
@@ -60,6 +61,8 @@ export function HomeFeed({
   onAddStory,
   onViewStory,
 }: HomeFeedProps) {
+  const { t } = useLanguage();
+
   // Create Post state
   const [postText, setPostText] = useState('');
   const [selectedMood, setSelectedMood] = useState<MoodType | null>(null);
@@ -103,12 +106,12 @@ export function HomeFeed({
     setComposerError('');
 
     if (!selectedMood) {
-      setComposerError('Please select a Mood (Happy, Sad, Angry, Laughing, or Crying) before publishing.');
+      setComposerError(t.feed.errSelectMood);
       return;
     }
 
     if (!postText.trim() && !mediaPreviewUrl) {
-      setComposerError('Write something or attach a photo/video first.');
+      setComposerError(t.feed.errEmptyPost);
       return;
     }
 
@@ -133,7 +136,7 @@ export function HomeFeed({
       setMediaType('photo');
       setMediaPreviewUrl(compressed);
     } catch {
-      setComposerError('Could not process that image file.');
+      setComposerError(t.auth.errBadImage);
     }
   };
 
@@ -162,7 +165,7 @@ export function HomeFeed({
     <div className="space-y-4">
       {/* Stories Row */}
       <section
-        aria-label="Stories"
+        aria-label={t.feed.yourStory}
         className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-4 shadow-xs dark:shadow-none"
       >
         <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-1">
@@ -178,12 +181,12 @@ export function HomeFeed({
                 name={currentUser.name}
                 size="lg"
               />
-              <span className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full bg-blue-600 border-2 border-white dark:border-[#131822] flex items-center justify-center text-white">
+              <span className="absolute -bottom-0.5 -end-0.5 h-6 w-6 rounded-full bg-blue-600 border-2 border-white dark:border-[#131822] flex items-center justify-center text-white">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </div>
             <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white max-w-36 truncate">
-              Your Story · {currentUser.name.split(' ')[0]}
+              {t.feed.yourStory} · {currentUser.name.split(' ')[0]}
             </span>
           </button>
 
@@ -220,15 +223,16 @@ export function HomeFeed({
 
       {/* Mood Filter Bar */}
       <section
-        aria-label="Mood Filter"
+        aria-label={t.moods.filterFeed}
         className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-3 shadow-xs dark:shadow-none"
       >
         <div className="flex items-center justify-between gap-2 mb-2 px-1">
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Filter Feed by Mood
+            {t.moods.filterFeed}
           </span>
           <span className="text-xs text-slate-500 font-mono tabular-nums">
-            {filteredPosts.length} {filteredPosts.length === 1 ? 'post' : 'posts'}
+            {filteredPosts.length}{' '}
+            {filteredPosts.length === 1 ? t.feed.postSingular : t.feed.postPlural}
           </span>
         </div>
 
@@ -242,7 +246,7 @@ export function HomeFeed({
                 : 'bg-slate-50 dark:bg-[#0B0E14] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            All Moods
+            {t.moods.all}
           </button>
 
           {MOOD_OPTIONS.map((mood) => {
@@ -261,7 +265,7 @@ export function HomeFeed({
                 }`}
               >
                 <span>{mood.emoji}</span>
-                <span>{mood.label}</span>
+                <span>{t.moods[mood.id]}</span>
               </button>
             );
           })}
@@ -270,7 +274,7 @@ export function HomeFeed({
 
       {/* Create Post Box */}
       <section
-        aria-label="Create Post"
+        aria-label={t.feed.publishPost}
         className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-4 shadow-xs dark:shadow-none"
       >
         <form onSubmit={handlePublishPost} className="space-y-3">
@@ -288,7 +292,7 @@ export function HomeFeed({
                 setPostText(e.target.value);
                 if (composerError) setComposerError('');
               }}
-              placeholder={`What's on your mind, ${currentUser.name.split(' ')[0]}?`}
+              placeholder={`${t.feed.composerPlaceholder} ${currentUser.name.split(' ')[0]}?`}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
             />
           </div>
@@ -302,15 +306,15 @@ export function HomeFeed({
                   setMediaPreviewUrl('');
                   setMediaType('text');
                 }}
-                aria-label="Remove attachment"
-                className="absolute top-2 right-2 z-10 h-8 w-8 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
+                aria-label={t.feed.removeAttachment}
+                className="absolute top-2 end-2 z-10 h-8 w-8 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
               >
                 <X className="h-4 w-4" />
               </button>
               {mediaType === 'photo' ? (
                 <img
                   src={mediaPreviewUrl}
-                  alt="Upload preview"
+                  alt={t.feed.photo}
                   className="w-full max-h-72 object-cover"
                 />
               ) : (
@@ -322,7 +326,10 @@ export function HomeFeed({
           {/* Mandatory Mood Selector before Publishing */}
           <div className="pt-1">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
-              Select your Mood <span className="text-blue-600 dark:text-blue-400">(required)</span>
+              {t.moods.selectRequired}{' '}
+              <span className="text-blue-600 dark:text-blue-400">
+                {t.moods.requiredTag}
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {MOOD_OPTIONS.map((mood) => {
@@ -342,7 +349,7 @@ export function HomeFeed({
                     }`}
                   >
                     <span>{mood.emoji}</span>
-                    <span>{mood.label}</span>
+                    <span>{t.moods[mood.id]}</span>
                   </button>
                 );
               })}
@@ -363,7 +370,7 @@ export function HomeFeed({
                 className="min-h-[40px] px-3 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <ImageIcon className="h-4 w-4 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
-                <span>Photo</span>
+                <span>{t.feed.photo}</span>
               </button>
               <button
                 type="button"
@@ -371,7 +378,7 @@ export function HomeFeed({
                 className="min-h-[40px] px-3 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <VideoIcon className="h-4 w-4 text-sky-500 dark:text-sky-400" aria-hidden="true" />
-                <span>Video</span>
+                <span>{t.feed.video}</span>
               </button>
               <button
                 type="button"
@@ -381,7 +388,7 @@ export function HomeFeed({
                 }}
                 className="hidden sm:inline-flex min-h-[40px] px-2.5 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors whitespace-nowrap"
               >
-                Sample Photo
+                {t.feed.samplePhoto}
               </button>
               <button
                 type="button"
@@ -391,7 +398,7 @@ export function HomeFeed({
                 }}
                 className="hidden sm:inline-flex min-h-[40px] px-2.5 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-colors whitespace-nowrap"
               >
-                Sample Video
+                {t.feed.sampleVideo}
               </button>
 
               <input
@@ -418,7 +425,7 @@ export function HomeFeed({
                   : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700'
               }`}
             >
-              Publish Post
+              {t.feed.publishPost}
             </button>
           </div>
         </form>
@@ -428,14 +435,12 @@ export function HomeFeed({
       {filteredPosts.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] py-14 px-6 text-center shadow-xs dark:shadow-none">
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-            {posts.length === 0
-              ? 'No posts yet'
-              : 'No posts match this Mood filter'}
+            {posts.length === 0 ? t.feed.noPostsYet : t.feed.noMatchingMood}
           </h3>
           <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
             {posts.length === 0
-              ? 'Share how you feel today using the composer above.'
-              : 'Try switching back to All Moods or publish the first post with this mood.'}
+              ? t.feed.shareFirstMood
+              : t.feed.noMatchingMoodHint}
           </p>
           {activeMoodFilter !== 'all' && (
             <button
@@ -443,7 +448,7 @@ export function HomeFeed({
               onClick={() => onSelectMoodFilter('all')}
               className="mt-4 min-h-[40px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white"
             >
-              Show All Moods
+              {t.feed.showAllMoods}
             </button>
           )}
         </div>
@@ -478,7 +483,7 @@ export function HomeFeed({
                           <>
                             <span aria-hidden="true">·</span>
                             <span className={`font-medium ${moodMeta.textClass}`}>
-                              {moodMeta.emoji} {moodMeta.label}
+                              {moodMeta.emoji} {t.moods[moodMeta.id]}
                             </span>
                           </>
                         )}
@@ -502,7 +507,7 @@ export function HomeFeed({
                   <div className="mt-3 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
                     <img
                       src={post.mediaUrl}
-                      alt={`${post.authorName} post media`}
+                      alt={post.authorName}
                       referrerPolicy="no-referrer"
                       className="w-full max-h-[420px] object-cover"
                     />
@@ -521,10 +526,10 @@ export function HomeFeed({
 
                 {/* Counts */}
                 <div className="mt-3.5 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                  <span>{post.likes} likes</span>
+                  <span>{post.likes} {t.feed.likes}</span>
                   <div className="flex items-center gap-3">
-                    <span>{post.comments.length} comments</span>
-                    <span>{post.shares} shares</span>
+                    <span>{post.comments.length} {t.feed.comments}</span>
+                    <span>{post.shares} {t.feed.shares}</span>
                   </div>
                 </div>
 
@@ -543,7 +548,7 @@ export function HomeFeed({
                       className={`h-4 w-4 ${post.likedByMe ? 'fill-current' : ''}`}
                       aria-hidden="true"
                     />
-                    <span>Like</span>
+                    <span>{t.feed.like}</span>
                   </button>
 
                   <button
@@ -557,7 +562,7 @@ export function HomeFeed({
                     className="min-h-[44px] rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Comment</span>
+                    <span>{t.feed.comment}</span>
                   </button>
 
                   <button
@@ -566,7 +571,7 @@ export function HomeFeed({
                     className="min-h-[44px] rounded-xl flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
                   >
                     <Share2 className="h-4 w-4" aria-hidden="true" />
-                    <span>{sharedFeedbackId === post.id ? 'Shared!' : 'Share'}</span>
+                    <span>{sharedFeedbackId === post.id ? t.feed.shared : t.feed.share}</span>
                   </button>
                 </div>
 
@@ -621,16 +626,16 @@ export function HomeFeed({
                             handleSubmitComment(post.id);
                           }
                         }}
-                        placeholder="Write a comment..."
+                        placeholder={t.feed.writeComment}
                         className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                       <button
                         type="button"
                         onClick={() => handleSubmitComment(post.id)}
-                        aria-label="Send comment"
+                        aria-label={t.feed.sendComment}
                         className="min-h-[40px] min-w-[40px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center"
                       >
-                        <Send className="h-3.5 w-3.5" />
+                        <Send className="h-3.5 w-3.5 rtl:-scale-x-100" />
                       </button>
                     </div>
                   </div>
@@ -660,7 +665,7 @@ export function HomeFeed({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Add your story"
+          aria-label={t.story.modalTitle}
           className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowAddStoryModal(false)}
         >
@@ -670,12 +675,12 @@ export function HomeFeed({
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                Share a 24h Story
+                {t.story.modalTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAddStoryModal(false)}
-                aria-label="Close"
+                aria-label={t.story.close}
                 className="min-h-[40px] min-w-[40px] rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center"
               >
                 <X className="h-4 w-4" />
@@ -687,7 +692,7 @@ export function HomeFeed({
               dir="auto"
               value={newStoryText}
               onChange={(e) => setNewStoryText(e.target.value)}
-              placeholder="Write a quick story in Darija, Arabic, or English..."
+              placeholder={t.story.placeholder}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] p-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
             />
 
@@ -704,7 +709,7 @@ export function HomeFeed({
                   }`}
                 >
                   <span>{mood.emoji}</span>
-                  <span>{mood.label}</span>
+                  <span>{t.moods[mood.id]}</span>
                 </button>
               ))}
             </div>
@@ -719,7 +724,7 @@ export function HomeFeed({
               }}
               className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white"
             >
-              Post Story
+              {t.story.postStory}
             </button>
           </div>
         </div>

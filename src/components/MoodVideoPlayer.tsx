@@ -1,5 +1,6 @@
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface MoodVideoPlayerProps {
   mediaUrl?: string;
@@ -14,6 +15,7 @@ export function MoodVideoPlayer({
   preset = 'atlas',
   durationLabel = '0:18',
 }: MoodVideoPlayerProps) {
+  const { t } = useLanguage();
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -61,7 +63,7 @@ export function MoodVideoPlayer({
       {posterImage ? (
         <img
           src={posterImage}
-          alt="Video frame preview"
+          alt={t.video.video}
           referrerPolicy="no-referrer"
           className={`w-full h-full object-cover transition-transform duration-700 ${
             playing ? 'scale-105' : 'scale-100'
@@ -84,9 +86,9 @@ export function MoodVideoPlayer({
         }`}
       />
 
-      {/* Top Left Video Label */}
-      <div className="absolute top-3 left-3 flex items-center gap-2 text-[11px] font-mono text-white/90 bg-black/55 backdrop-blur-xs px-2.5 py-1 rounded-md">
-        <span>{playing ? 'PLAYING' : 'VIDEO'}</span>
+      {/* Top Start Video Label */}
+      <div className="absolute top-3 start-3 flex items-center gap-2 text-[11px] font-mono text-white/90 bg-black/55 backdrop-blur-xs px-2.5 py-1 rounded-md">
+        <span>{playing ? t.video.playing : t.video.video}</span>
         <span aria-hidden="true">·</span>
         <span className="tabular-nums">{playing ? formattedElapsed : durationLabel}</span>
       </div>
@@ -95,22 +97,22 @@ export function MoodVideoPlayer({
       <button
         type="button"
         onClick={() => setPlaying((p) => !p)}
-        aria-label={playing ? 'Pause video' : 'Play video'}
+        aria-label={playing ? t.video.pause : t.video.play}
         className="absolute inset-0 m-auto h-14 w-14 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-transform active:scale-95"
       >
         {playing ? (
           <Pause className="h-6 w-6 fill-current" />
         ) : (
-          <Play className="h-6 w-6 fill-current ml-0.5" />
+          <Play className="h-6 w-6 fill-current ms-0.5" />
         )}
       </button>
 
       {/* Bottom Controls Bar */}
-      <div className="absolute bottom-0 inset-x-0 px-3 py-2.5 flex items-center gap-3">
+      <div dir="ltr" className="absolute bottom-0 inset-x-0 px-3 py-2.5 flex items-center gap-3">
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? 'Pause' : 'Play'}
+          aria-label={playing ? t.video.pause : t.video.play}
           className="text-white/90 hover:text-white p-1"
         >
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -137,7 +139,7 @@ export function MoodVideoPlayer({
         <button
           type="button"
           onClick={() => setMuted((m) => !m)}
-          aria-label={muted ? 'Unmute video' : 'Mute video'}
+          aria-label={muted ? t.video.unmute : t.video.mute}
           className="text-white/90 hover:text-white p-1"
         >
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}

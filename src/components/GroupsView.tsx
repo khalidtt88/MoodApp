@@ -1,5 +1,7 @@
 import { Check, Plus, Users, X } from 'lucide-react';
 import { useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationDict } from '../i18n/translations';
 import type { MoodGroup } from '../types/mood';
 
 interface GroupsViewProps {
@@ -13,11 +15,34 @@ interface GroupsViewProps {
   }) => void;
 }
 
+function getCategoryLabel(
+  category: string,
+  categories: TranslationDict['groups']['categories']
+): string {
+  switch (category) {
+    case 'Community':
+      return categories.community;
+    case 'Travel & Outdoors':
+      return categories.travel;
+    case 'Technology':
+      return categories.tech;
+    case 'Humor':
+      return categories.humor;
+    case 'Food & Culture':
+      return categories.food;
+    case 'Sports':
+      return categories.sports;
+    default:
+      return category;
+  }
+}
+
 export function GroupsView({
   groups,
   onToggleJoin,
   onCreateGroup,
 }: GroupsViewProps) {
+  const { t } = useLanguage();
   const [filter, setFilter] = useState<'all' | 'joined'>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -36,8 +61,7 @@ export function GroupsView({
       name: name.trim(),
       arabicTitle: arabicTitle.trim() || name.trim(),
       category,
-      description:
-        description.trim() || 'Moroccan community space on MOOD.',
+      description: description.trim() || t.groups.defaultDesc,
     });
     setName('');
     setArabicTitle('');
@@ -51,10 +75,10 @@ export function GroupsView({
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs dark:shadow-none">
         <div>
           <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-            Moroccan Communities &amp; Groups
+            {t.groups.title}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Join local interests or start a new space for friends across Morocco.
+            {t.groups.subtitle}
           </p>
         </div>
 
@@ -64,7 +88,7 @@ export function GroupsView({
           className="min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Create Group</span>
+          <span>{t.groups.createBtn}</span>
         </button>
       </div>
 
@@ -79,7 +103,7 @@ export function GroupsView({
               : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          Discover Groups ({groups.length})
+          {t.groups.discover} ({groups.length})
         </button>
         <button
           type="button"
@@ -90,7 +114,7 @@ export function GroupsView({
               : 'bg-white dark:bg-[#131822] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          Joined ({groups.filter((g) => g.joined).length})
+          {t.groups.joinedTab} ({groups.filter((g) => g.joined).length})
         </button>
       </div>
 
@@ -113,27 +137,39 @@ export function GroupsView({
                 </div>
               ) : (
                 <div className="h-24 w-full bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 dark:from-slate-800 dark:via-[#172030] dark:to-blue-950/80 flex items-center px-5">
-                  <Users className="h-7 w-7 text-blue-600/80 dark:text-blue-400/80" aria-hidden="true" />
+                  <Users
+                    className="h-7 w-7 text-blue-600/80 dark:text-blue-400/80"
+                    aria-hidden="true"
+                  />
                 </div>
               )}
 
               <div className="p-5">
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  <span>{group.category}</span>
+                  <span>{getCategoryLabel(group.category, t.groups.categories)}</span>
                   <span aria-hidden="true"> · </span>
                   <span className="font-mono tabular-nums">
-                    {group.membersCount.toLocaleString()} members
+                    {group.membersCount.toLocaleString()} {t.groups.members}
                   </span>
                 </div>
 
-                <h3 className="mt-1.5 font-display text-base font-bold text-slate-900 dark:text-white">
+                <h3
+                  dir="auto"
+                  className="mt-1.5 font-display text-base font-bold text-slate-900 dark:text-white"
+                >
                   {group.name}
                 </h3>
-                <div dir="rtl" className="text-xs text-blue-600 dark:text-blue-400 mt-0.5 text-left">
+                <div
+                  dir="auto"
+                  className="text-xs text-blue-600 dark:text-blue-400 mt-0.5 text-start"
+                >
                   {group.arabicTitle}
                 </div>
 
-                <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p
+                  dir="auto"
+                  className="mt-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed"
+                >
                   {group.description}
                 </p>
               </div>
@@ -152,12 +188,12 @@ export function GroupsView({
                 {group.joined ? (
                   <>
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Joined Group</span>
+                    <span>{t.groups.joinedBtn}</span>
                   </>
                 ) : (
                   <>
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Join Group</span>
+                    <span>{t.groups.joinBtn}</span>
                   </>
                 )}
               </button>
@@ -171,7 +207,7 @@ export function GroupsView({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Create Group"
+          aria-label={t.groups.createBtn}
           className="fixed inset-0 z-50 bg-black/60 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowCreateModal(false)}
         >
@@ -182,12 +218,12 @@ export function GroupsView({
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                Create a New Group
+                {t.groups.modalTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                aria-label="Close"
+                aria-label={t.messages.close}
                 className="min-h-[40px] min-w-[40px] rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center"
               >
                 <X className="h-4 w-4" />
@@ -196,59 +232,61 @@ export function GroupsView({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Group Name
+                {t.groups.nameLabel}
               </label>
               <input
                 type="text"
                 required
+                dir="auto"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Tangier Runners Club"
+                placeholder={t.groups.namePlaceholder}
                 className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Arabic / Darija Subtitle (optional)
+                {t.groups.subtitleLabel}
               </label>
               <input
                 type="text"
                 dir="auto"
                 value={arabicTitle}
                 onChange={(e) => setArabicTitle(e.target.value)}
-                placeholder="نادي الجري ف طنجة"
+                placeholder={t.groups.subtitlePlaceholder}
                 className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Category
+                {t.groups.categoryLabel}
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="Community">Community</option>
-                <option value="Travel & Outdoors">Travel &amp; Outdoors</option>
-                <option value="Technology">Technology</option>
-                <option value="Humor">Humor</option>
-                <option value="Food & Culture">Food &amp; Culture</option>
-                <option value="Sports">Sports</option>
+                <option value="Community">{t.groups.categories.community}</option>
+                <option value="Travel & Outdoors">{t.groups.categories.travel}</option>
+                <option value="Technology">{t.groups.categories.tech}</option>
+                <option value="Humor">{t.groups.categories.humor}</option>
+                <option value="Food & Culture">{t.groups.categories.food}</option>
+                <option value="Sports">{t.groups.categories.sports}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Description
+                {t.groups.descLabel}
               </label>
               <textarea
                 rows={3}
+                dir="auto"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="What is this group about?"
+                placeholder={t.groups.descPlaceholder}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] p-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
               />
             </div>
@@ -257,7 +295,7 @@ export function GroupsView({
               type="submit"
               className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white"
             >
-              Create &amp; Join Group
+              {t.groups.createAndJoin}
             </button>
           </form>
         </div>

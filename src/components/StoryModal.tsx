@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { MOOD_OPTIONS } from '../data/moroccanSeed';
+import { useLanguage } from '../i18n/LanguageContext';
 import type { StoryItem } from '../types/mood';
 import { UserAvatar } from './UserAvatar';
 
@@ -16,6 +17,7 @@ export function StoryModal({
   onClose,
   onChangeIndex,
 }: StoryModalProps) {
+  const { t } = useLanguage();
   const story = stories[activeIndex];
   if (!story) return null;
 
@@ -25,7 +27,7 @@ export function StoryModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${story.userName} story`}
+      aria-label={story.userName}
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
       onClick={onClose}
     >
@@ -63,7 +65,7 @@ export function StoryModal({
                   <>
                     <span aria-hidden="true"> · </span>
                     <span>
-                      {moodMeta.emoji} {moodMeta.label}
+                      {moodMeta.emoji} {t.moods[moodMeta.id]}
                     </span>
                   </>
                 )}
@@ -74,7 +76,7 @@ export function StoryModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close story"
+            aria-label={t.story.close}
             className="min-h-[40px] min-w-[40px] rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
           >
             <X className="h-4 w-4" />
@@ -110,10 +112,10 @@ export function StoryModal({
             <button
               type="button"
               onClick={() => onChangeIndex(activeIndex - 1)}
-              aria-label="Previous story"
-              className="absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
+              aria-label={t.story.previous}
+              className="absolute start-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
           )}
 
@@ -121,10 +123,10 @@ export function StoryModal({
             <button
               type="button"
               onClick={() => onChangeIndex(activeIndex + 1)}
-              aria-label="Next story"
-              className="absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
+              aria-label={t.story.next}
+              className="absolute end-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5 rtl:rotate-180" />
             </button>
           )}
         </div>

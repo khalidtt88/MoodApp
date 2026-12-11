@@ -29,6 +29,7 @@ import {
 } from 'firebase/firestore';
 import { DEMO_USER_IDS, INITIAL_GROUPS } from '../data/moroccanSeed';
 import { auth, db, formatFirestoreError, OperationType } from '../firebase';
+import type { TranslationDict } from '../i18n/translations';
 import type {
   ChatMessage,
   ChatThread,
@@ -90,7 +91,10 @@ export function formatRelativeTime(createdAt?: number, fallback = 'Just now'): s
   return `${diffDay}d ago`;
 }
 
-export function getFirebaseAuthErrorMessage(err: unknown): string {
+export function getFirebaseAuthErrorMessage(
+  err: unknown,
+  authStrings?: TranslationDict['auth']
+): string {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code: unknown }).code)
@@ -99,21 +103,44 @@ export function getFirebaseAuthErrorMessage(err: unknown): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Phone/email or password did not match. Please try again or Sign Up.';
+      return (
+        authStrings?.errInvalidCredential ??
+        'Phone/email or password did not match. Please try again or Sign Up.'
+      );
     case 'auth/email-already-in-use':
-      return 'An account with this phone number or email already exists. Please log in.';
+      return (
+        authStrings?.errEmailInUse ??
+        'An account with this phone number or email already exists. Please log in.'
+      );
     case 'auth/weak-password':
-      return 'Password should be at least 6 characters for Firebase Authentication.';
+      return (
+        authStrings?.errWeakPassword ??
+        'Password should be at least 6 characters for Firebase Authentication.'
+      );
     case 'auth/invalid-email':
-      return 'Please enter a valid phone number or email address.';
+      return (
+        authStrings?.errInvalidEmail ??
+        'Please enter a valid phone number or email address.'
+      );
     case 'auth/operation-not-allowed':
-      return 'Enable Email/Password (or Google) sign-in in Firebase Console → Authentication → Sign-in method.';
+      return (
+        authStrings?.errOpNotAllowed ??
+        'Enable Email/Password (or Google) sign-in in Firebase Console → Authentication → Sign-in method.'
+      );
     case 'auth/popup-closed-by-user':
-      return 'Google sign-in popup was closed before finishing.';
+      return (
+        authStrings?.errPopupClosed ??
+        'Google sign-in popup was closed before finishing.'
+      );
     case 'auth/unauthorized-domain':
-      return 'Add this app domain to Firebase Console → Authentication → Settings → Authorized domains.';
+      return (
+        authStrings?.errUnauthorizedDomain ??
+        'Add this app domain to Firebase Console → Authentication → Settings → Authorized domains.'
+      );
     default:
-      return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
+      return err instanceof Error
+        ? err.message
+        : authStrings?.errAuthFailed ?? 'Authentication failed. Please try again.';
   }
 }
 

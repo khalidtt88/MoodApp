@@ -24,6 +24,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { UserAvatar } from './components/UserAvatar';
 import { MOOD_OPTIONS } from './data/moroccanSeed';
 import { auth, getFriendlyFirestoreMessage, testFirestoreConnection } from './firebase';
+import { useLanguage } from './i18n/LanguageContext';
 import {
   addPostCommentInFirestore,
   createGroupInFirestore,
@@ -82,6 +83,7 @@ function loadInitialTheme(): ThemeMode {
 }
 
 export default function App() {
+  const { t, isRTL } = useLanguage();
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -291,27 +293,27 @@ export default function App() {
     icon: typeof Home;
     badge?: number;
   }[] = [
-    { id: 'home', label: 'Home', icon: Home },
+    { id: 'home', label: t.nav.home, icon: Home },
     {
       id: 'friends',
-      label: 'Friends',
+      label: t.nav.friends,
       icon: UserPlus,
       badge: pendingRequestsCount,
     },
-    { id: 'groups', label: 'Groups', icon: Users },
+    { id: 'groups', label: t.nav.groups, icon: Users },
     {
       id: 'messages',
-      label: 'Messages',
+      label: t.nav.messages,
       icon: MessageCircle,
       badge: unreadMessagesCount,
     },
     {
       id: 'notifications',
-      label: 'Notifications',
+      label: t.nav.notifications,
       icon: Bell,
       badge: unreadNotificationsCount,
     },
-    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'profile', label: t.nav.profile, icon: User },
   ];
 
   const handleCreatePost = async (payload: {
@@ -568,7 +570,7 @@ export default function App() {
             <div className="flex-1 max-w-md flex items-center gap-2">
               <div className="relative flex-1">
                 <Search
-                  className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="h-4 w-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -580,8 +582,8 @@ export default function App() {
                     setSearchQuery(e.target.value);
                     if (activeTab !== 'home') setActiveTab('home');
                   }}
-                  placeholder="Search posts, people, or Moroccan cities..."
-                  className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#131822] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder={t.header.searchPlaceholder}
+                  className="w-full h-9 ps-9 pe-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#131822] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <button
@@ -590,7 +592,7 @@ export default function App() {
                   setSearchOpen(false);
                   setSearchQuery('');
                 }}
-                aria-label="Close search"
+                aria-label={t.header.closeSearch}
                 className="min-h-[40px] min-w-[40px] rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center"
               >
                 <X className="h-4 w-4" />
@@ -601,7 +603,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search MOOD"
+                aria-label={t.header.searchLabel}
                 className="min-h-[40px] min-w-[40px] rounded-xl bg-slate-100 dark:bg-[#131822] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
               >
                 <Search className="h-4 w-4" />
@@ -610,8 +612,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label={theme === 'dark' ? t.header.switchToLight : t.header.switchToDark}
+                title={theme === 'dark' ? t.header.switchToLight : t.header.switchToDark}
                 className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-slate-100 dark:bg-[#131822] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition-colors"
               >
                 {theme === 'dark' ? (
@@ -620,15 +622,15 @@ export default function App() {
                   <Moon className="h-4 w-4 text-slate-700" aria-hidden="true" />
                 )}
                 <span className="hidden md:inline text-xs font-medium whitespace-nowrap">
-                  {theme === 'dark' ? 'Light' : 'Dark'}
+                  {theme === 'dark' ? t.header.light : t.header.dark}
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('profile')}
-                aria-label="Open Profile"
-                className="min-h-[40px] pl-1 pr-2.5 rounded-xl bg-slate-100 dark:bg-[#131822] border border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors"
+                aria-label={t.header.openProfile}
+                className="min-h-[40px] ps-1 pe-2.5 rounded-xl bg-slate-100 dark:bg-[#131822] border border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 flex items-center gap-2 transition-colors"
               >
                 <UserAvatar
                   src={currentUser.avatarUrl}
@@ -649,7 +651,7 @@ export default function App() {
         {/* Desktop Left Navigation Rail */}
         <aside className="hidden lg:flex lg:w-64 shrink-0 flex-col gap-5 sticky top-20">
           <nav
-            aria-label="Primary Navigation"
+            aria-label={t.nav.primaryNavAria}
             className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-2.5 space-y-1 shadow-xs dark:shadow-none"
           >
             {navItems.map((item) => {
@@ -689,7 +691,7 @@ export default function App() {
           {/* Quick Mood Shortcuts */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-4 space-y-2.5 shadow-xs dark:shadow-none">
             <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Quick Mood Filter
+              {t.moods.quickFilter}
             </div>
             <div className="space-y-1">
               {MOOD_OPTIONS.map((mood) => {
@@ -712,7 +714,7 @@ export default function App() {
                   >
                     <span className="flex items-center gap-2">
                       <span>{mood.emoji}</span>
-                      <span>{mood.label}</span>
+                      <span>{t.moods[mood.id]}</span>
                     </span>
                     <span className="font-mono tabular-nums text-[11px] opacity-75">
                       {count}
@@ -819,11 +821,10 @@ export default function App() {
 
           <footer className="mt-8 pt-4 pb-4 text-center">
             <p
-              dir="rtl"
-              lang="ar"
+              dir={isRTL ? 'rtl' : 'ltr'}
               className="text-xs font-medium tracking-wide text-[#A97B16] dark:text-[#E7C25B]"
             >
-              تم التطوير بواسطة خالد العطار
+              {t.footer.developedBy}
             </p>
           </footer>
         </main>
@@ -834,19 +835,19 @@ export default function App() {
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-4 space-y-3 shadow-xs dark:shadow-none">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Friend Requests
+                {t.friends.requests}
               </h2>
               <button
                 type="button"
                 onClick={() => setActiveTab('friends')}
                 className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
               >
-                See all
+                {t.friends.seeAll}
               </button>
             </div>
 
             {friends.filter((f) => f.status === 'incoming_request').length === 0 ? (
-              <p className="text-xs text-slate-500">All requests handled.</p>
+              <p className="text-xs text-slate-500">{t.friends.allHandled}</p>
             ) : (
               <div className="space-y-3">
                 {friends
@@ -877,7 +878,7 @@ export default function App() {
                         onClick={() => handleAcceptRequest(person.id)}
                         className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold shrink-0"
                       >
-                        Confirm
+                        {t.friends.confirm}
                       </button>
                     </div>
                   ))}
@@ -889,19 +890,19 @@ export default function App() {
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] p-4 space-y-3 shadow-xs dark:shadow-none">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Active Contacts
+                {t.friends.activeContacts}
               </h2>
               <button
                 type="button"
                 onClick={() => setActiveTab('messages')}
                 className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
               >
-                Messages
+                {t.nav.messages}
               </button>
             </div>
 
             {friends.filter((f) => f.status === 'friend').length === 0 ? (
-              <p className="text-xs text-slate-500">No active contacts yet.</p>
+              <p className="text-xs text-slate-500">{t.friends.noActiveContacts}</p>
             ) : (
               <div className="space-y-1.5">
                 {friends
@@ -911,7 +912,7 @@ export default function App() {
                       key={friend.id}
                       type="button"
                       onClick={() => handleMessageFriend(friend)}
-                      className="w-full p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 text-left transition-colors"
+                      className="w-full p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 text-start transition-colors"
                     >
                       <UserAvatar
                         src={friend.avatarUrl}
@@ -937,7 +938,7 @@ export default function App() {
 
       {/* Bottom Navigation Menu (Mobile & Tablet) */}
       <nav
-        aria-label="Bottom Navigation Menu"
+        aria-label={t.nav.bottomNavAria}
         className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 dark:bg-[#0B0E14]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800/90"
       >
         <div className="grid grid-cols-6 items-center h-15 px-1">
@@ -958,7 +959,7 @@ export default function App() {
                 <div className="relative">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   {item.badge !== undefined && item.badge > 0 && (
-                    <span className="absolute -top-1.5 -right-2 h-4 min-w-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                    <span className="absolute -top-1.5 -end-2 h-4 min-w-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
                       {item.badge}
                     </span>
                   )}

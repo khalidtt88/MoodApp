@@ -3,10 +3,13 @@ import {
   CheckCircle2,
   ChevronRight,
   Code2,
+  Globe,
   Info,
   RefreshCw,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageSelector } from './LanguageSelector';
 
 interface SettingsViewProps {
   onBack: () => void;
@@ -17,15 +20,16 @@ export function SettingsView({
   onBack,
   onOpenAboutDeveloper,
 }: SettingsViewProps) {
+  const { t } = useLanguage();
   const [checkingUpdates, setCheckingUpdates] = useState(false);
-  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+  const [checkedUpToDate, setCheckedUpToDate] = useState(false);
 
   const handleCheckForUpdates = () => {
     setCheckingUpdates(true);
-    setUpdateMessage(null);
+    setCheckedUpToDate(false);
     window.setTimeout(() => {
       setCheckingUpdates(false);
-      setUpdateMessage('You are on the latest version');
+      setCheckedUpToDate(true);
     }, 450);
   };
 
@@ -38,8 +42,8 @@ export function SettingsView({
           onClick={onBack}
           className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131822] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 transition-colors shadow-xs dark:shadow-none"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back to Profile</span>
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+          <span>{t.settings.backToProfile}</span>
         </button>
       </div>
 
@@ -47,19 +51,38 @@ export function SettingsView({
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131822] overflow-hidden shadow-xs dark:shadow-none">
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800/80">
           <h1 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-            Settings
+            {t.settings.title}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Manage app information, updates, and developer details.
+            {t.settings.subtitle}
           </p>
         </div>
 
         <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
+          {/* Language Selector Section */}
+          <div className="p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="h-10 w-10 rounded-xl bg-blue-600/10 dark:bg-blue-600/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Globe className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {t.lang.label}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {t.lang.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <LanguageSelector />
+          </div>
+
           {/* Developer Info Link */}
           <button
             type="button"
             onClick={onOpenAboutDeveloper}
-            className="w-full px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+            className="w-full px-6 py-4 flex items-center justify-between gap-3 text-start hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="h-10 w-10 rounded-xl bg-amber-500/15 text-[#A97B16] dark:text-[#E7C25B] flex items-center justify-center shrink-0">
@@ -67,15 +90,15 @@ export function SettingsView({
               </span>
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  About Developer
+                  {t.profile.aboutDevTitle}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  Khalid Attar · Bio &amp; social media links
+                  {t.profile.aboutDevSub}
                 </div>
               </div>
             </div>
             <ChevronRight
-              className="h-4 w-4 text-slate-400 shrink-0"
+              className="h-4 w-4 text-slate-400 shrink-0 rtl:rotate-180"
               aria-hidden="true"
             />
           </button>
@@ -88,10 +111,10 @@ export function SettingsView({
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  App Version
+                  {t.settings.appVersion}
                 </h2>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-medium">
-                  Version 1.0.0 - Developed by Khalid Attar
+                  {t.settings.versionText}
                 </p>
               </div>
             </div>
@@ -108,17 +131,17 @@ export function SettingsView({
                   aria-hidden="true"
                 />
                 <span>
-                  {checkingUpdates ? 'Checking...' : 'Check for Updates'}
+                  {checkingUpdates ? t.settings.checking : t.settings.checkUpdates}
                 </span>
               </button>
 
-              {updateMessage && (
+              {checkedUpToDate && (
                 <div
                   role="status"
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-medium"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{updateMessage}</span>
+                  <span>{t.settings.latestVersion}</span>
                 </div>
               )}
             </div>
