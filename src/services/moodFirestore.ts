@@ -27,15 +27,7 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import {
-  AVATAR_YOUSSEF,
-  INITIAL_CHATS,
-  INITIAL_FRIENDS,
-  INITIAL_GROUPS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_POSTS,
-  INITIAL_STORIES,
-} from '../data/moroccanSeed';
+import { DEMO_USER_IDS, INITIAL_GROUPS } from '../data/moroccanSeed';
 import { auth, db, formatFirestoreError, OperationType } from '../firebase';
 import type {
   ChatMessage,
@@ -51,6 +43,31 @@ import type {
   StoryItem,
   UserProfile,
 } from '../types/mood';
+
+const LEGACY_POST_IDS = [
+  'post-1',
+  'post-2',
+  'post-3',
+  'post-4',
+  'post-5',
+  'post-6',
+  'post-7',
+];
+const LEGACY_STORY_IDS = [
+  'story-1',
+  'story-2',
+  'story-3',
+  'story-4',
+  'story-5',
+];
+const LEGACY_NOTIF_IDS = [
+  'notif-1',
+  'notif-2',
+  'notif-3',
+  'notif-4',
+  'notif-5',
+];
+const DEMO_PHONE_EMAIL = '212612345678@phone.mood.app';
 
 export function identifierToEmail(identifier: string): string {
   const trimmed = identifier.trim();
@@ -82,7 +99,7 @@ export function getFirebaseAuthErrorMessage(err: unknown): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Phone/email or password did not match. Try Quick Enter or Sign Up.';
+      return 'Phone/email or password did not match. Please try again or Sign Up.';
     case 'auth/email-already-in-use':
       return 'An account with this phone number or email already exists. Please log in.';
     case 'auth/weak-password':
@@ -152,38 +169,6 @@ export async function loginWithGoogle(): Promise<FirebaseUser> {
   return cred.user;
 }
 
-export async function quickLoginDemoUser(): Promise<FirebaseUser> {
-  const demoPhone = '+212 6 12 34 56 78';
-  const demoEmail = identifierToEmail(demoPhone);
-  try {
-    const cred = await signInWithEmailAndPassword(auth, demoEmail, 'mood2026');
-    return cred.user;
-  } catch (err) {
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code: unknown }).code)
-        : '';
-    if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
-      pendingSignupPayload = {
-        email: demoEmail,
-        name: 'Youssef Benali',
-        city: 'Marrakech',
-        phone: demoPhone,
-        avatarUrl: AVATAR_YOUSSEF,
-      };
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, demoEmail, 'mood2026');
-        await updateProfile(cred.user, { displayName: 'Youssef Benali' });
-        await ensureUserProfileAndSeed(cred.user);
-        return cred.user;
-      } finally {
-        pendingSignupPayload = null;
-      }
-    }
-    throw err;
-  }
-}
-
 export async function logoutUser(): Promise<void> {
   await signOut(auth);
 }
@@ -230,7 +215,7 @@ export async function ensureUserProfileAndSeed(
         const data = snap.data() as Partial<UserProfile>;
         profile = {
           id: firebaseUser.uid,
-          name: data.name || firebaseUser.displayName || 'MOOD User',
+          name: data.name || firebaseUser.displayName || 'Khalid',
           email: data.email ?? firebaseUser.email ?? '',
           phone: data.phone ?? firebaseUser.phoneNumber ?? '',
           city: data.city || 'Casablanca',
@@ -238,8 +223,6 @@ export async function ensureUserProfileAndSeed(
           avatarUrl: data.avatarUrl ?? firebaseUser.photoURL ?? '',
         };
       } else {
-        const isDemo =
-          firebaseUser.email === identifierToEmail('+212 6 12 34 56 78');
         const pending =
           pendingSignupPayload &&
           pendingSignupPayload.email === (firebaseUser.email ?? '').toLowerCase()
@@ -248,35 +231,28 @@ export async function ensureUserProfileAndSeed(
 
         profile = {
           id: firebaseUser.uid,
-          name: isDemo
-            ? 'Youssef Benali'
-            : pending?.name ||
-              firebaseUser.displayName ||
-              firebaseUser.email?.split('@')[0] ||
-              'MOOD User',
+          name:
+            pending?.name ||
+            firebaseUser.displayName ||
+            firebaseUser.email?.split('@')[0] ||
+            'Khalid',
           email: firebaseUser.email ?? '',
-          phone: isDemo
-            ? '+212 6 12 34 56 78'
-            : pending?.phone ?? firebaseUser.phoneNumber ?? '',
-          city: isDemo ? 'Marrakech' : pending?.city || 'Casablanca',
-          bio: isDemo
-            ? 'Photographer & UI builder from Marrakech. Sharing Atlas roads, mint tea breaks, and daily moods.'
-            : pending
-              ? `New on MOOD from ${pending.city}.`
-              : 'Sharing daily moods across Morocco.',
-          avatarUrl: isDemo
-            ? AVATAR_YOUSSEF
-            : pending?.avatarUrl || firebaseUser.photoURL || '',
+          phone: pending?.phone ?? firebaseUser.phoneNumber ?? '',
+          city: pending?.city || 'Casablanca',
+          bio: pending
+            ? `New on MOOD from ${pending.city}.`
+            : 'Sharing daily moods across Morocco.',
+          avatarUrl: pending?.avatarUrl || firebaseUser.photoURL || '',
         };
         await saveUserProfileDoc(profile);
-        await initializeUserStarterData(profile);
       }
     } catch (error) {
       formatFirestoreError(error, OperationType.GET, path);
       throw error;
     }
 
-    await seedGlobalContentOnce();
+    await seedGroupsIfEmpty();
+    await cleanupLegacyDemoDataOnce(firebaseUser.uid);
     return profile;
   })();
 
@@ -288,8 +264,8 @@ export async function ensureUserProfileAndSeed(
   }
 }
 
-async function seedGlobalContentOnce(): Promise<void> {
-  const seedFlagKey = 'mood_firebase_global_seeded_v1';
+async function seedGroupsIfEmpty(): Promise<void> {
+  const seedFlagKey = 'mood_firebase_groups_seeded_v1';
   try {
     if (localStorage.getItem(seedFlagKey) === 'true') {
       return;
@@ -299,44 +275,9 @@ async function seedGlobalContentOnce(): Promise<void> {
   }
 
   try {
-    const existingPosts = await getDocs(query(collection(db, 'posts'), limit(1)));
-    if (existingPosts.empty) {
+    const existingGroups = await getDocs(query(collection(db, 'groups'), limit(1)));
+    if (existingGroups.empty) {
       const batch = writeBatch(db);
-      for (const post of INITIAL_POSTS) {
-        batch.set(doc(db, 'posts', post.id), {
-          authorId: post.authorId,
-          authorName: post.authorName,
-          authorCity: post.authorCity,
-          authorAvatar: post.authorAvatar,
-          timeAgo: post.timeAgo,
-          createdAt: post.createdAt,
-          mood: post.mood,
-          mediaType: post.mediaType,
-          text: post.text,
-          ...(post.mediaUrl ? { mediaUrl: post.mediaUrl } : {}),
-          ...(post.videoPreset ? { videoPreset: post.videoPreset } : {}),
-          ...(post.videoDuration ? { videoDuration: post.videoDuration } : {}),
-          likes: post.likes,
-          likedBy: post.likedByMe ? ['user-youssef'] : [],
-          shares: post.shares,
-          comments: post.comments,
-        });
-      }
-
-      for (const story of INITIAL_STORIES) {
-        batch.set(doc(db, 'stories', story.id), {
-          userId: story.userId,
-          userName: story.userName,
-          avatarUrl: story.avatarUrl,
-          ...(story.previewImage ? { previewImage: story.previewImage } : {}),
-          caption: story.caption,
-          mood: story.mood,
-          timeAgo: story.timeAgo,
-          createdAt: Date.now() - Math.floor(Math.random() * 3600000),
-          viewedBy: story.viewed ? ['user-youssef'] : [],
-        });
-      }
-
       for (const grp of INITIAL_GROUPS) {
         batch.set(doc(db, 'groups', grp.id), {
           name: grp.name,
@@ -344,11 +285,10 @@ async function seedGlobalContentOnce(): Promise<void> {
           category: grp.category,
           description: grp.description,
           membersCount: grp.membersCount,
-          memberIds: grp.joined ? ['user-youssef'] : [],
+          memberIds: [],
           ...(grp.coverImage ? { coverImage: grp.coverImage } : {}),
         });
       }
-
       await batch.commit();
     }
 
@@ -358,77 +298,83 @@ async function seedGlobalContentOnce(): Promise<void> {
       // Ignore storage errors
     }
   } catch (error) {
-    formatFirestoreError(error, OperationType.WRITE, 'posts');
+    formatFirestoreError(error, OperationType.WRITE, 'groups');
   }
 }
 
-async function initializeUserStarterData(profile: UserProfile): Promise<void> {
+async function cleanupLegacyDemoDataOnce(uid: string): Promise<void> {
+  const cleanKey = `mood_demo_users_cleaned_v1_${uid}`;
   try {
-    const friendsSnap = await getDocs(
-      query(collection(db, 'users', profile.id, 'friends'), limit(1))
-    );
-    if (friendsSnap.empty) {
-      const batch = writeBatch(db);
-      for (const friend of INITIAL_FRIENDS) {
-        if (friend.id === profile.id) continue;
-        batch.set(doc(db, 'users', profile.id, 'friends', friend.id), friend);
-      }
-
-      for (const notif of INITIAL_NOTIFICATIONS) {
-        batch.set(
-          doc(db, 'users', profile.id, 'notifications', notif.id),
-          {
-            ...notif,
-            createdAt: Date.now() - Math.floor(Math.random() * 7200000),
-          }
-        );
-      }
-
-      // Seed initial chat threads for this user
-      for (const chat of INITIAL_CHATS) {
-        const threadId = getThreadId(profile.id, chat.participantId);
-        const threadRef = doc(db, 'chats', threadId);
-        const lastMsg = chat.messages[chat.messages.length - 1];
-        batch.set(threadRef, {
-          participants: [profile.id, chat.participantId],
-          participantProfiles: {
-            [profile.id]: {
-              name: profile.name,
-              city: profile.city,
-              avatarUrl: profile.avatarUrl,
-              online: true,
-            },
-            [chat.participantId]: {
-              name: chat.participantName,
-              city: chat.participantCity,
-              avatarUrl: chat.participantAvatar,
-              online: chat.online,
-            },
-          },
-          lastMessageText: lastMsg?.text ?? '',
-          lastMessageAt: Date.now(),
-          unreadBy: {
-            [profile.id]: chat.unreadCount,
-            [chat.participantId]: 0,
-          },
-        });
-
-        chat.messages.forEach((msg, index) => {
-          const senderId =
-            msg.senderId === 'user-youssef' ? profile.id : msg.senderId;
-          batch.set(doc(db, 'chats', threadId, 'messages', msg.id), {
-            senderId,
-            text: msg.text,
-            timestamp: msg.timestamp,
-            createdAt: Date.now() - (chat.messages.length - index) * 60000,
-          });
-        });
-      }
-
-      await batch.commit();
+    if (localStorage.getItem(cleanKey) === 'true') {
+      return;
     }
-  } catch (error) {
-    formatFirestoreError(error, OperationType.WRITE, `users/${profile.id}`);
+  } catch {
+    // Ignore storage errors
+  }
+
+  try {
+    const batch = writeBatch(db);
+    for (const postId of LEGACY_POST_IDS) {
+      batch.delete(doc(db, 'posts', postId));
+    }
+    for (const storyId of LEGACY_STORY_IDS) {
+      batch.delete(doc(db, 'stories', storyId));
+    }
+    for (const demoId of DEMO_USER_IDS) {
+      batch.delete(doc(db, 'users', uid, 'friends', demoId));
+    }
+    for (const notifId of LEGACY_NOTIF_IDS) {
+      batch.delete(doc(db, 'users', uid, 'notifications', notifId));
+    }
+    await batch.commit();
+
+    const chatSnap = await getDocs(
+      query(
+        collection(db, 'chats'),
+        where('participants', 'array-contains', uid),
+        limit(30)
+      )
+    );
+    const chatBatch = writeBatch(db);
+    let hasDemoChats = false;
+    for (const chatDoc of chatSnap.docs) {
+      const participants = Array.isArray(chatDoc.data().participants)
+        ? (chatDoc.data().participants as string[])
+        : [];
+      if (participants.some((p) => DEMO_USER_IDS.has(p))) {
+        chatBatch.delete(chatDoc.ref);
+        hasDemoChats = true;
+      }
+    }
+    if (hasDemoChats) {
+      await chatBatch.commit();
+    }
+
+    const groupSnap = await getDocs(query(collection(db, 'groups'), limit(30)));
+    const groupBatch = writeBatch(db);
+    let hasDemoMembers = false;
+    for (const groupDoc of groupSnap.docs) {
+      const memberIds = Array.isArray(groupDoc.data().memberIds)
+        ? (groupDoc.data().memberIds as string[])
+        : [];
+      if (memberIds.includes('user-youssef')) {
+        groupBatch.update(groupDoc.ref, {
+          memberIds: arrayRemove('user-youssef'),
+        });
+        hasDemoMembers = true;
+      }
+    }
+    if (hasDemoMembers) {
+      await groupBatch.commit();
+    }
+
+    try {
+      localStorage.setItem(cleanKey, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+  } catch {
+    // Best-effort cleanup; client filters still hide any remaining demo records
   }
 }
 
@@ -449,34 +395,39 @@ export function subscribePosts(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: MoodPost[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        const likedBy = Array.isArray(d.likedBy) ? (d.likedBy as string[]) : [];
-        const createdAt = typeof d.createdAt === 'number' ? d.createdAt : Date.now();
-        return {
-          id: docSnap.id,
-          authorId: String(d.authorId ?? ''),
-          authorName: String(d.authorName ?? 'MOOD User'),
-          authorCity: String(d.authorCity ?? 'Morocco'),
-          authorAvatar: String(d.authorAvatar ?? ''),
-          timeAgo:
-            createdAt > 1796850000000
-              ? formatRelativeTime(createdAt)
-              : String(d.timeAgo ?? formatRelativeTime(createdAt)),
-          createdAt,
-          mood: (d.mood as MoodType) || 'happy',
-          mediaType: (d.mediaType as PostMediaType) || 'text',
-          text: String(d.text ?? ''),
-          mediaUrl: d.mediaUrl ? String(d.mediaUrl) : undefined,
-          videoPreset: d.videoPreset as 'atlas' | 'agadir' | undefined,
-          videoDuration: d.videoDuration ? String(d.videoDuration) : undefined,
-          likes: typeof d.likes === 'number' ? d.likes : likedBy.length,
-          likedByMe: likedBy.includes(currentUid),
-          likedBy,
-          shares: typeof d.shares === 'number' ? d.shares : 0,
-          comments: Array.isArray(d.comments) ? (d.comments as PostComment[]) : [],
-        };
-      });
+      const items: MoodPost[] = snapshot.docs
+        .filter((docSnap) => {
+          const authorId = String(docSnap.data().authorId ?? '');
+          return !DEMO_USER_IDS.has(authorId) && !LEGACY_POST_IDS.includes(docSnap.id);
+        })
+        .map((docSnap) => {
+          const d = docSnap.data();
+          const likedBy = Array.isArray(d.likedBy) ? (d.likedBy as string[]) : [];
+          const createdAt = typeof d.createdAt === 'number' ? d.createdAt : Date.now();
+          return {
+            id: docSnap.id,
+            authorId: String(d.authorId ?? ''),
+            authorName: String(d.authorName ?? 'MOOD User'),
+            authorCity: String(d.authorCity ?? 'Morocco'),
+            authorAvatar: String(d.authorAvatar ?? ''),
+            timeAgo:
+              createdAt > 1796850000000
+                ? formatRelativeTime(createdAt)
+                : String(d.timeAgo ?? formatRelativeTime(createdAt)),
+            createdAt,
+            mood: (d.mood as MoodType) || 'happy',
+            mediaType: (d.mediaType as PostMediaType) || 'text',
+            text: String(d.text ?? ''),
+            mediaUrl: d.mediaUrl ? String(d.mediaUrl) : undefined,
+            videoPreset: d.videoPreset as 'atlas' | 'agadir' | undefined,
+            videoDuration: d.videoDuration ? String(d.videoDuration) : undefined,
+            likes: typeof d.likes === 'number' ? d.likes : likedBy.length,
+            likedByMe: likedBy.includes(currentUid),
+            likedBy,
+            shares: typeof d.shares === 'number' ? d.shares : 0,
+            comments: Array.isArray(d.comments) ? (d.comments as PostComment[]) : [],
+          };
+        });
       onData(items);
     },
     (error) => {
@@ -499,24 +450,29 @@ export function subscribeStories(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: StoryItem[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        const viewedBy = Array.isArray(d.viewedBy) ? (d.viewedBy as string[]) : [];
-        const createdAt = typeof d.createdAt === 'number' ? d.createdAt : undefined;
-        return {
-          id: docSnap.id,
-          userId: String(d.userId ?? ''),
-          userName: String(d.userName ?? 'MOOD User'),
-          avatarUrl: String(d.avatarUrl ?? ''),
-          previewImage: d.previewImage ? String(d.previewImage) : undefined,
-          caption: String(d.caption ?? ''),
-          mood: (d.mood as MoodType) || 'happy',
-          timeAgo: String(d.timeAgo ?? formatRelativeTime(createdAt, 'Just now')),
-          createdAt,
-          viewed: viewedBy.includes(currentUid),
-          viewedBy,
-        };
-      });
+      const items: StoryItem[] = snapshot.docs
+        .filter((docSnap) => {
+          const userId = String(docSnap.data().userId ?? '');
+          return !DEMO_USER_IDS.has(userId) && !LEGACY_STORY_IDS.includes(docSnap.id);
+        })
+        .map((docSnap) => {
+          const d = docSnap.data();
+          const viewedBy = Array.isArray(d.viewedBy) ? (d.viewedBy as string[]) : [];
+          const createdAt = typeof d.createdAt === 'number' ? d.createdAt : undefined;
+          return {
+            id: docSnap.id,
+            userId: String(d.userId ?? ''),
+            userName: String(d.userName ?? 'MOOD User'),
+            avatarUrl: String(d.avatarUrl ?? ''),
+            previewImage: d.previewImage ? String(d.previewImage) : undefined,
+            caption: String(d.caption ?? ''),
+            mood: (d.mood as MoodType) || 'happy',
+            timeAgo: String(d.timeAgo ?? formatRelativeTime(createdAt, 'Just now')),
+            createdAt,
+            viewed: viewedBy.includes(currentUid),
+            viewedBy,
+          };
+        });
       onData(items);
     },
     (error) => {
@@ -547,7 +503,7 @@ export function subscribeGroups(
           category: String(d.category ?? 'Community'),
           description: String(d.description ?? ''),
           membersCount: typeof d.membersCount === 'number' ? d.membersCount : 1,
-          joined: memberIds.includes(currentUid) || memberIds.includes('user-youssef'),
+          joined: memberIds.includes(currentUid),
           memberIds,
           coverImage: d.coverImage ? String(d.coverImage) : undefined,
         };
@@ -571,18 +527,20 @@ export function subscribeUserFriends(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: FriendPerson[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: docSnap.id,
-          name: String(d.name ?? 'MOOD User'),
-          city: String(d.city ?? 'Morocco'),
-          mutualFriends: typeof d.mutualFriends === 'number' ? d.mutualFriends : 0,
-          avatarUrl: String(d.avatarUrl ?? ''),
-          status: (d.status as FriendPerson['status']) || 'suggestion',
-          lastMood: (d.lastMood as MoodType) || 'happy',
-        };
-      });
+      const items: FriendPerson[] = snapshot.docs
+        .filter((docSnap) => !DEMO_USER_IDS.has(docSnap.id))
+        .map((docSnap) => {
+          const d = docSnap.data();
+          return {
+            id: docSnap.id,
+            name: String(d.name ?? 'MOOD User'),
+            city: String(d.city ?? 'Morocco'),
+            mutualFriends: typeof d.mutualFriends === 'number' ? d.mutualFriends : 0,
+            avatarUrl: String(d.avatarUrl ?? ''),
+            status: (d.status as FriendPerson['status']) || 'suggestion',
+            lastMood: (d.lastMood as MoodType) || 'happy',
+          };
+        });
       onData(items);
     },
     (error) => {
@@ -606,19 +564,21 @@ export function subscribeUserNotifications(
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: NotificationItem[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        return {
-          id: docSnap.id,
-          type: (d.type as NotificationItem['type']) || 'like',
-          actorName: String(d.actorName ?? 'MOOD User'),
-          actorAvatar: String(d.actorAvatar ?? ''),
-          text: String(d.text ?? ''),
-          timeAgo: String(d.timeAgo ?? 'Just now'),
-          read: Boolean(d.read),
-          targetTab: (d.targetTab as NavTab) || 'home',
-        };
-      });
+      const items: NotificationItem[] = snapshot.docs
+        .filter((docSnap) => !LEGACY_NOTIF_IDS.includes(docSnap.id))
+        .map((docSnap) => {
+          const d = docSnap.data();
+          return {
+            id: docSnap.id,
+            type: (d.type as NotificationItem['type']) || 'like',
+            actorName: String(d.actorName ?? 'MOOD User'),
+            actorAvatar: String(d.actorAvatar ?? ''),
+            text: String(d.text ?? ''),
+            timeAgo: String(d.timeAgo ?? 'Just now'),
+            read: Boolean(d.read),
+            targetTab: (d.targetTab as NavTab) || 'home',
+          };
+        });
       onData(items);
     },
     (error) => {
@@ -641,31 +601,33 @@ export function subscribeUserChats(
   return onSnapshot(
     q,
     (snapshot) => {
-      const threads = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data();
-        const participants = Array.isArray(d.participants)
-          ? (d.participants as string[])
-          : [];
-        const otherId = participants.find((p) => p !== uid) ?? uid;
-        const profiles =
-          (d.participantProfiles as Record<
-            string,
-            { name?: string; city?: string; avatarUrl?: string; online?: boolean }
-          >) ?? {};
-        const other = profiles[otherId] ?? {};
-        const unreadBy = (d.unreadBy as Record<string, number>) ?? {};
-        return {
-          id: docSnap.id,
-          participantId: otherId,
-          participantName: other.name || 'Friend',
-          participantCity: other.city || 'Morocco',
-          participantAvatar: other.avatarUrl || '',
-          online: other.online ?? true,
-          unreadCount: typeof unreadBy[uid] === 'number' ? unreadBy[uid] : 0,
-          lastMessageText: String(d.lastMessageText ?? ''),
-          lastMessageAt: typeof d.lastMessageAt === 'number' ? d.lastMessageAt : 0,
-        };
-      });
+      const threads = snapshot.docs
+        .map((docSnap) => {
+          const d = docSnap.data();
+          const participants = Array.isArray(d.participants)
+            ? (d.participants as string[])
+            : [];
+          const otherId = participants.find((p) => p !== uid) ?? uid;
+          const profiles =
+            (d.participantProfiles as Record<
+              string,
+              { name?: string; city?: string; avatarUrl?: string; online?: boolean }
+            >) ?? {};
+          const other = profiles[otherId] ?? {};
+          const unreadBy = (d.unreadBy as Record<string, number>) ?? {};
+          return {
+            id: docSnap.id,
+            participantId: otherId,
+            participantName: other.name || 'Friend',
+            participantCity: other.city || 'Morocco',
+            participantAvatar: other.avatarUrl || '',
+            online: other.online ?? true,
+            unreadCount: typeof unreadBy[uid] === 'number' ? unreadBy[uid] : 0,
+            lastMessageText: String(d.lastMessageText ?? ''),
+            lastMessageAt: typeof d.lastMessageAt === 'number' ? d.lastMessageAt : 0,
+          };
+        })
+        .filter((thread) => !DEMO_USER_IDS.has(thread.participantId));
       threads.sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
       onData(threads);
     },
@@ -713,14 +675,22 @@ export async function fetchDiscoverableUsers(uid: string): Promise<FriendPerson[
   try {
     const snap = await getDocs(query(collection(db, 'users'), limit(30)));
     return snap.docs
-      .filter((d) => d.id !== uid)
+      .filter((docSnap) => {
+        const d = docSnap.data();
+        const email = String(d.email ?? '').toLowerCase();
+        return (
+          docSnap.id !== uid &&
+          !DEMO_USER_IDS.has(docSnap.id) &&
+          email !== DEMO_PHONE_EMAIL
+        );
+      })
       .map((docSnap) => {
         const d = docSnap.data();
         return {
           id: docSnap.id,
           name: String(d.name ?? 'MOOD User'),
           city: String(d.city ?? 'Morocco'),
-          mutualFriends: 1,
+          mutualFriends: 0,
           avatarUrl: String(d.avatarUrl ?? ''),
           status: 'suggestion' as const,
           lastMood: 'happy' as const,
@@ -933,7 +903,6 @@ export async function ensureChatThreadInFirestore(
   try {
     const snap = await getDoc(threadRef);
     if (!snap.exists()) {
-      const greeting = `مرحبا ${currentUser.name.split(' ')[0]}! كيداير(ة) اليوم؟`;
       const now = Date.now();
       await setDoc(threadRef, {
         participants: [currentUser.id, person.id],
@@ -951,18 +920,12 @@ export async function ensureChatThreadInFirestore(
             online: true,
           },
         },
-        lastMessageText: greeting,
+        lastMessageText: '',
         lastMessageAt: now,
         unreadBy: {
           [currentUser.id]: 0,
           [person.id]: 0,
         },
-      });
-      await addDoc(collection(db, 'chats', threadId, 'messages'), {
-        senderId: person.id,
-        text: greeting,
-        timestamp: 'Now',
-        createdAt: now,
       });
     } else {
       await updateDoc(threadRef, {
@@ -1000,36 +963,6 @@ export async function sendMessageInFirestore(
       [`unreadBy.${senderId}`]: 0,
       [`unreadBy.${recipientId}`]: increment(1),
     });
-
-    // Simulated natural Darija reply for seeded demo contacts
-    if (recipientId.startsWith('user-')) {
-      const replies = [
-        'واخا مزيان بزاف! نتواصلو من بعد إن شاء الله 👌',
-        'ههه بالصح! عجبني هادشي لي قلتي 😄',
-        'تبارك الله عليك، كلشي واضح 👍',
-      ];
-      const replyText = replies[Math.floor(Math.random() * replies.length)];
-      window.setTimeout(async () => {
-        try {
-          const replyNow = Date.now();
-          await addDoc(collection(db, 'chats', threadId, 'messages'), {
-            senderId: recipientId,
-            text: replyText,
-            timestamp: new Date(replyNow).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            createdAt: replyNow,
-          });
-          await updateDoc(doc(db, 'chats', threadId), {
-            lastMessageText: replyText,
-            lastMessageAt: replyNow,
-          });
-        } catch {
-          // Ignore background reply failures
-        }
-      }, 900);
-    }
   } catch (error) {
     formatFirestoreError(error, OperationType.WRITE, `chats/${threadId}/messages`);
     throw error;

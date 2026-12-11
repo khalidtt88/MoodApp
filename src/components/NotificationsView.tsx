@@ -52,47 +52,53 @@ export function NotificationsView({
         )}
       </div>
 
-      <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
-        {notifications.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onClickNotification(item.id, item.targetTab)}
-            className={`w-full text-left p-4 flex items-start gap-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
-              !item.read ? 'bg-blue-500/5 dark:bg-blue-600/10' : ''
-            }`}
-          >
-            <div className="relative">
-              <UserAvatar
-                src={item.actorAvatar}
-                name={item.actorName}
-                size="md"
-              />
-              <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-slate-700 flex items-center justify-center">
-                {renderIcon(item.type)}
-              </span>
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <p dir="auto" className="text-sm text-slate-700 dark:text-slate-200 leading-snug">
-                <strong className="font-semibold text-slate-900 dark:text-white">
-                  {item.actorName}
-                </strong>{' '}
-                {item.text}
-              </p>
-              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {item.timeAgo}
-                {!item.read && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    <span className="text-blue-600 dark:text-blue-400 font-medium">Unread</span>
-                  </>
-                )}
+      {notifications.length === 0 ? (
+        <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          No notifications yet.
+        </div>
+      ) : (
+        <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
+          {notifications.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onClickNotification(item.id, item.targetTab)}
+              className={`w-full text-left p-4 flex items-start gap-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
+                !item.read ? 'bg-blue-500/5 dark:bg-blue-600/10' : ''
+              }`}
+            >
+              <div className="relative">
+                <UserAvatar
+                  src={item.actorAvatar}
+                  name={item.actorName}
+                  size="md"
+                />
+                <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-white dark:bg-[#131822] border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                  {renderIcon(item.type)}
+                </span>
               </div>
-            </div>
-          </button>
-        ))}
-      </div>
+
+              <div className="flex-1 min-w-0">
+                <p dir="auto" className="text-sm text-slate-700 dark:text-slate-200 leading-snug">
+                  <strong className="font-semibold text-slate-900 dark:text-white">
+                    {item.actorName}
+                  </strong>{' '}
+                  {item.text}
+                </p>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {item.timeAgo}
+                  {!item.read && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <span className="text-blue-600 dark:text-blue-400 font-medium">Unread</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

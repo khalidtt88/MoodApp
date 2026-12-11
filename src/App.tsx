@@ -900,33 +900,37 @@ export default function App() {
               </button>
             </div>
 
-            <div className="space-y-1.5">
-              {friends
-                .filter((f) => f.status === 'friend')
-                .map((friend) => (
-                  <button
-                    key={friend.id}
-                    type="button"
-                    onClick={() => handleMessageFriend(friend)}
-                    className="w-full p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 text-left transition-colors"
-                  >
-                    <UserAvatar
-                      src={friend.avatarUrl}
-                      name={friend.name}
-                      size="sm"
-                      online
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                        {friend.name}
+            {friends.filter((f) => f.status === 'friend').length === 0 ? (
+              <p className="text-xs text-slate-500">No active contacts yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {friends
+                  .filter((f) => f.status === 'friend')
+                  .map((friend) => (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      onClick={() => handleMessageFriend(friend)}
+                      className="w-full p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 text-left transition-colors"
+                    >
+                      <UserAvatar
+                        src={friend.avatarUrl}
+                        name={friend.name}
+                        size="sm"
+                        online
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          {friend.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {friend.city}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {friend.city}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-            </div>
+                    </button>
+                  ))}
+              </div>
+            )}
           </div>
         </aside>
       </div>

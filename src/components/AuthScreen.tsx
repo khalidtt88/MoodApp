@@ -5,7 +5,6 @@ import {
   getFirebaseAuthErrorMessage,
   loginWithGoogle,
   loginWithIdentifier,
-  quickLoginDemoUser,
   signupWithIdentifier,
 } from '../services/moodFirestore';
 import { compressImageFile } from '../utils/imageCompress';
@@ -26,8 +25,8 @@ export function AuthScreen({
   const [submitting, setSubmitting] = useState(false);
 
   // Login state
-  const [loginIdentifier, setLoginIdentifier] = useState('+212 6 12 34 56 78');
-  const [loginPassword, setLoginPassword] = useState('mood2026');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -78,18 +77,6 @@ export function AuthScreen({
         password: signupPassword,
         avatarUrl: signupAvatar,
       });
-    } catch (err) {
-      setErrorMsg(getFirebaseAuthErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleQuickDemoLogin = async () => {
-    setErrorMsg('');
-    setSubmitting(true);
-    try {
-      await quickLoginDemoUser();
     } catch (err) {
       setErrorMsg(getFirebaseAuthErrorMessage(err));
     } finally {
@@ -317,20 +304,6 @@ export function AuthScreen({
                   </svg>
                   <span>Continue with Google</span>
                 </button>
-
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Demo: <span className="font-mono text-slate-700 dark:text-slate-300">+212 6 12 34 56 78</span>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={handleQuickDemoLogin}
-                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    Quick Enter as Youssef
-                  </button>
-                </div>
               </form>
             ) : (
               <form onSubmit={handleSignupSubmit} className="space-y-4">

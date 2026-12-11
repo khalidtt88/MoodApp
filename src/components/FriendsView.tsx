@@ -110,8 +110,13 @@ export function FriendsView({
           <span className="text-xs text-slate-500 dark:text-slate-400">Morocco network</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {suggestions.map((person) => {
+        {suggestions.length === 0 ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400 py-3">
+            No suggested users right now.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {suggestions.map((person) => {
             const isSent = person.status === 'outgoing_request';
             const moodMeta = MOOD_OPTIONS.find((m) => m.id === person.lastMood);
 
@@ -160,8 +165,9 @@ export function FriendsView({
                 )}
               </div>
             );
-          })}
-        </div>
+            })}
+          </div>
+        )}
       </section>
 
       {/* Connected Friends */}
@@ -175,8 +181,13 @@ export function FriendsView({
           </span>
         </div>
 
-        <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
-          {connectedFriends.map((friend) => {
+        {connectedFriends.length === 0 ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400 py-3">
+            No connected friends yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-200 dark:divide-slate-800/80">
+            {connectedFriends.map((friend) => {
             const moodMeta = MOOD_OPTIONS.find((m) => m.id === friend.lastMood);
             return (
               <div
@@ -218,8 +229,9 @@ export function FriendsView({
                 </button>
               </div>
             );
-          })}
-        </div>
+            })}
+          </div>
+        )}
       </section>
     </div>
   );
