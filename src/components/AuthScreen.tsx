@@ -1,110 +1,123 @@
 import { Camera, Eye, EyeOff, Lock, MapPin, Moon, Phone, Sun, User } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { MOOD_OPTIONS } from '../data/moroccanSeed';
-import type { UserProfile } from '../types/mood';
+import {
+  getFirebaseAuthErrorMessage,
+  loginWithGoogle,
+  loginWithIdentifier,
+  quickLoginDemoUser,
+  signupWithIdentifier,
+} from '../services/moodFirestore';
+import { compressImageFile } from '../utils/imageCompress';
 import { UserAvatar } from './UserAvatar';
 
 interface AuthScreenProps {
-  existingUsers: UserProfile[];
-  onLoginSuccess: (user: UserProfile) => void;
-  onSignupSuccess: (newUser: UserProfile) => void;
   theme?: 'dark' | 'light';
   onToggleTheme?: () => void;
+  externalError?: string | null;
 }
 
 export function AuthScreen({
-  existingUsers,
-  onLoginSuccess,
-  onSignupSuccess,
   theme = 'dark',
   onToggleTheme,
+  externalError = null,
 }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [submitting, setSubmitting] = useState(false);
 
   // Login state
-  const [loginPhone, setLoginPhone] = useState('+212 6 12 34 56 78');
+  const [loginIdentifier, setLoginIdentifier] = useState('+212 6 12 34 56 78');
   const [loginPassword, setLoginPassword] = useState('mood2026');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Signup state
   const [signupName, setSignupName] = useState('');
-  const [signupPhone, setSignupPhone] = useState('');
+  const [signupIdentifier, setSignupIdentifier] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupCity, setSignupCity] = useState('Casablanca');
   const [signupAvatar, setSignupAvatar] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const normalizePhone = (value: string) => value.replace(/[\s\-()]/g, '');
-
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    const cleanPhone = normalizePhone(loginPhone);
-    if (!cleanPhone || !loginPassword) {
-      setErrorMsg('Please enter both your phone number and password.');
+    if (!loginIdentifier.trim() || !loginPassword) {
+      setErrorMsg('Please enter both your phone/email and password.');
       return;
     }
 
-    const matched = existingUsers.find(
-      (u) =>
-        normalizePhone(u.phone) === cleanPhone && u.password === loginPassword
-    );
+    setSubmitting(true);
+    try {
+      await loginWithIdentifier(loginIdentifier, loginPassword);
+    } catch (err) {
+      setErrorMsg(getFirebaseAuthErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-    if (!matched) {
+  const handleSignupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!signupName.trim() || !signupIdentifier.trim() || signupPassword.length < 6) {
       setErrorMsg(
-        'Phone number or password did not match. Try demo account +212 6 12 34 56 78 / mood2026 or sign up.'
+        'Enter your full name, phone number or email, and a password of at least 6 characters.'
       );
       return;
     }
 
-    onLoginSuccess(matched);
+    setSubmitting(true);
+    try {
+      await signupWithIdentifier({
+        name: signupName,
+        city: signupCity,
+        identifier: signupIdentifier,
+        password: signupPassword,
+        avatarUrl: signupAvatar,
+      });
+    } catch (err) {
+      setErrorMsg(getFirebaseAuthErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleSignupSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleQuickDemoLogin = async () => {
     setErrorMsg('');
-
-    if (!signupName.trim() || !signupPhone.trim() || signupPassword.length < 4) {
-      setErrorMsg(
-        'Enter your full name, phone number, and a password of at least 4 characters.'
-      );
-      return;
+    setSubmitting(true);
+    try {
+      await quickLoginDemoUser();
+    } catch (err) {
+      setErrorMsg(getFirebaseAuthErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
-
-    const cleanPhone = normalizePhone(signupPhone);
-    const duplicate = existingUsers.some(
-      (u) => normalizePhone(u.phone) === cleanPhone
-    );
-    if (duplicate) {
-      setErrorMsg('An account with this phone number already exists. Please log in.');
-      return;
-    }
-
-    const createdUser: UserProfile = {
-      id: `user-${Date.now()}`,
-      name: signupName.trim(),
-      phone: signupPhone.trim(),
-      password: signupPassword,
-      city: signupCity.trim() || 'Morocco',
-      bio: `New on MOOD from ${signupCity.trim() || 'Morocco'}.`,
-      avatarUrl: signupAvatar,
-    };
-
-    onSignupSuccess(createdUser);
   };
 
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleGoogleLogin = async () => {
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setErrorMsg(getFirebaseAuthErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setSignupAvatar(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 192, 0.78);
+      setSignupAvatar(compressed);
+    } catch {
+      setErrorMsg('Could not process that image file.');
+    }
   };
 
   return (
@@ -205,12 +218,12 @@ export function AuthScreen({
               </button>
             </div>
 
-            {errorMsg && (
+            {(errorMsg || externalError) && (
               <div
                 role="alert"
                 className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300"
               >
-                {errorMsg}
+                {errorMsg || externalError}
               </div>
             )}
 
@@ -221,7 +234,7 @@ export function AuthScreen({
                     htmlFor="login-phone"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
-                    Phone Number
+                    Phone Number or Email
                   </label>
                   <div className="relative">
                     <Phone
@@ -230,10 +243,10 @@ export function AuthScreen({
                     />
                     <input
                       id="login-phone"
-                      type="tel"
-                      value={loginPhone}
-                      onChange={(e) => setLoginPhone(e.target.value)}
-                      placeholder="+212 6 12 34 56 78"
+                      type="text"
+                      value={loginIdentifier}
+                      onChange={(e) => setLoginIdentifier(e.target.value)}
+                      placeholder="+212 6 12 34 56 78 or email"
                       className="w-full h-12 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
@@ -272,9 +285,37 @@ export function AuthScreen({
 
                 <button
                   type="submit"
-                  className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors"
+                  disabled={submitting}
+                  className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
                 >
-                  Log In to MOOD
+                  {submitting ? 'Signing in...' : 'Log In to MOOD'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleGoogleLogin}
+                  className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] hover:bg-slate-100 dark:hover:bg-slate-800/80 disabled:opacity-60 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
                 </button>
 
                 <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
@@ -283,8 +324,9 @@ export function AuthScreen({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onLoginSuccess(existingUsers[0])}
-                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 whitespace-nowrap"
+                    disabled={submitting}
+                    onClick={handleQuickDemoLogin}
+                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 disabled:opacity-50 whitespace-nowrap"
                   >
                     Quick Enter as Youssef
                   </button>
@@ -382,7 +424,7 @@ export function AuthScreen({
                     htmlFor="signup-phone"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
-                    Phone Number
+                    Phone Number or Email
                   </label>
                   <div className="relative">
                     <Phone
@@ -391,10 +433,10 @@ export function AuthScreen({
                     />
                     <input
                       id="signup-phone"
-                      type="tel"
-                      value={signupPhone}
-                      onChange={(e) => setSignupPhone(e.target.value)}
-                      placeholder="+212 6 XX XX XX XX"
+                      type="text"
+                      value={signupIdentifier}
+                      onChange={(e) => setSignupIdentifier(e.target.value)}
+                      placeholder="+212 6 XX XX XX XX or email"
                       className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0E14] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
@@ -405,7 +447,7 @@ export function AuthScreen({
                     htmlFor="signup-password"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                   >
-                    Password
+                    Password (min 6 characters)
                   </label>
                   <div className="relative">
                     <Lock
@@ -433,9 +475,10 @@ export function AuthScreen({
 
                 <button
                   type="submit"
-                  className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors"
+                  disabled={submitting}
+                  className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
                 >
-                  Create MOOD Account
+                  {submitting ? 'Creating Account...' : 'Create MOOD Account'}
                 </button>
               </form>
             )}

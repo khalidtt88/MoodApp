@@ -197,7 +197,7 @@ export function MessagesView({
                           ? lastMsg.senderId === currentUser.id
                             ? `You: ${lastMsg.text}`
                             : lastMsg.text
-                          : 'Start a conversation'}
+                          : thread.lastMessageText || 'Start a conversation'}
                       </p>
                       {thread.unreadCount > 0 && (
                         <span className="h-5 min-w-5 px-1.5 rounded-full bg-blue-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center shrink-0">

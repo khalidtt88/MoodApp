@@ -13,8 +13,9 @@ export type PostMediaType = 'text' | 'photo' | 'video';
 export interface UserProfile {
   id: string;
   name: string;
+  email?: string;
   phone: string;
-  password: string;
+  password?: string;
   city: string;
   bio: string;
   avatarUrl: string;
@@ -27,6 +28,7 @@ export interface PostComment {
   authorAvatar: string;
   text: string;
   timeAgo: string;
+  createdAt?: number;
 }
 
 export interface MoodPost {
@@ -45,6 +47,7 @@ export interface MoodPost {
   videoDuration?: string;
   likes: number;
   likedByMe: boolean;
+  likedBy?: string[];
   shares: number;
   comments: PostComment[];
 }
@@ -58,7 +61,9 @@ export interface StoryItem {
   caption: string;
   mood: MoodType;
   timeAgo: string;
+  createdAt?: number;
   viewed: boolean;
+  viewedBy?: string[];
 }
 
 export interface FriendPerson {
@@ -79,6 +84,7 @@ export interface MoodGroup {
   description: string;
   membersCount: number;
   joined: boolean;
+  memberIds?: string[];
   coverImage?: string;
 }
 
@@ -87,6 +93,7 @@ export interface ChatMessage {
   senderId: string;
   text: string;
   timestamp: string;
+  createdAt?: number;
 }
 
 export interface ChatThread {
@@ -97,6 +104,8 @@ export interface ChatThread {
   participantAvatar: string;
   online: boolean;
   unreadCount: number;
+  lastMessageText?: string;
+  lastMessageAt?: number;
   messages: ChatMessage[];
 }
 

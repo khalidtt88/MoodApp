@@ -21,6 +21,7 @@ import type {
   StoryItem,
   UserProfile,
 } from '../types/mood';
+import { compressImageFile } from '../utils/imageCompress';
 import { MoodVideoPlayer } from './MoodVideoPlayer';
 import { StoryModal } from './StoryModal';
 import { UserAvatar } from './UserAvatar';
@@ -122,17 +123,16 @@ export function HomeFeed({
     setMediaPreviewUrl('');
   };
 
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setMediaType('photo');
-        setMediaPreviewUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 840, 0.78);
+      setMediaType('photo');
+      setMediaPreviewUrl(compressed);
+    } catch {
+      setComposerError('Could not process that image file.');
+    }
   };
 
   const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -1,4 +1,6 @@
+import { onAuthStateChanged } from 'firebase/auth';
 import {
+  AlertTriangle,
   Bell,
   Home,
   MessageCircle,
@@ -10,7 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { FriendsView } from './components/FriendsView';
 import { GroupsView } from './components/GroupsView';
@@ -20,17 +22,38 @@ import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
 import { SplashScreen } from './components/SplashScreen';
 import { UserAvatar } from './components/UserAvatar';
+import { MOOD_OPTIONS } from './data/moroccanSeed';
+import { auth, getFriendlyFirestoreMessage, testFirestoreConnection } from './firebase';
 import {
-  DEMO_USERS,
-  INITIAL_CHATS,
-  INITIAL_FRIENDS,
-  INITIAL_GROUPS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_POSTS,
-  INITIAL_STORIES,
-  MOOD_OPTIONS,
-} from './data/moroccanSeed';
+  addPostCommentInFirestore,
+  createGroupInFirestore,
+  createPostInFirestore,
+  createStoryInFirestore,
+  deletePostInFirestore,
+  ensureChatThreadInFirestore,
+  ensureUserProfileAndSeed,
+  fetchDiscoverableUsers,
+  logoutUser,
+  markAllNotificationsReadInFirestore,
+  markNotificationReadInFirestore,
+  markStoryViewedInFirestore,
+  markThreadReadInFirestore,
+  sendMessageInFirestore,
+  sharePostInFirestore,
+  subscribeChatMessages,
+  subscribeGroups,
+  subscribePosts,
+  subscribeStories,
+  subscribeUserChats,
+  subscribeUserFriends,
+  subscribeUserNotifications,
+  toggleJoinGroupInFirestore,
+  togglePostLikeInFirestore,
+  updateFriendStatusInFirestore,
+  updateUserProfileInFirestore,
+} from './services/moodFirestore';
 import type {
+  ChatMessage,
   ChatThread,
   FriendPerson,
   MoodGroup,
@@ -43,7 +66,6 @@ import type {
   UserProfile,
 } from './types/mood';
 
-const STORAGE_KEY = 'mood_social_app_state_v1';
 const THEME_STORAGE_KEY = 'mood_social_theme_v1';
 type ThemeMode = 'dark' | 'light';
 
@@ -59,66 +81,30 @@ function loadInitialTheme(): ThemeMode {
   return 'dark';
 }
 
-interface PersistedState {
-  users: UserProfile[];
-  currentUserId: string | null;
-  posts: MoodPost[];
-  stories: StoryItem[];
-  friends: FriendPerson[];
-  groups: MoodGroup[];
-  chats: ChatThread[];
-  notifications: NotificationItem[];
-}
-
-function loadInitialState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (parsed.users && parsed.posts) {
-        return {
-          users: parsed.users,
-          currentUserId: parsed.currentUserId ?? null,
-          posts: parsed.posts,
-          stories: parsed.stories ?? INITIAL_STORIES,
-          friends: parsed.friends ?? INITIAL_FRIENDS,
-          groups: parsed.groups ?? INITIAL_GROUPS,
-          chats: parsed.chats ?? INITIAL_CHATS,
-          notifications: parsed.notifications ?? INITIAL_NOTIFICATIONS,
-        };
-      }
-    }
-  } catch {
-    // Ignore malformed localStorage
-  }
-
-  return {
-    users: DEMO_USERS,
-    currentUserId: null,
-    posts: INITIAL_POSTS,
-    stories: INITIAL_STORIES,
-    friends: INITIAL_FRIENDS,
-    groups: INITIAL_GROUPS,
-    chats: INITIAL_CHATS,
-    notifications: INITIAL_NOTIFICATIONS,
-  };
-}
-
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
-  const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [authReady, setAuthReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
+  const [firebaseError, setFirebaseError] = useState<string | null>(null);
+
+  const [posts, setPosts] = useState<MoodPost[]>([]);
+  const [stories, setStories] = useState<StoryItem[]>([]);
+  const [userFriends, setUserFriends] = useState<FriendPerson[]>([]);
+  const [discoverableUsers, setDiscoverableUsers] = useState<FriendPerson[]>([]);
+  const [groups, setGroups] = useState<MoodGroup[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [chatSummaries, setChatSummaries] = useState<Omit<ChatThread, 'messages'>[]>([]);
+  const [activeMessages, setActiveMessages] = useState<ChatMessage[]>([]);
+
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [activeMoodFilter, setActiveMoodFilter] = useState<MoodType | 'all'>('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeChatId, setActiveChatId] = useState<string | null>(
-    INITIAL_CHATS[0]?.id ?? null
-  );
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const hasInitializedChatRef = useRef(false);
 
-  const [showSplash, setShowSplash] = useState<boolean>(
-    () => state.currentUserId === null
-  );
-
+  // 2-second splash timer before login screen
   useEffect(() => {
     if (!showSplash) return;
     const timer = window.setTimeout(() => {
@@ -127,6 +113,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [showSplash]);
 
+  // Apply Dark / Light theme class
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     try {
@@ -140,68 +127,163 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
+  // Verify Firestore reachability once on mount
   useEffect(() => {
-    try {
-      // Avoid persisting transient blob: URLs across reloads
-      const sanitisedPosts = state.posts.map((p) =>
-        p.mediaUrl?.startsWith('blob:') ? { ...p, mediaUrl: undefined } : p
-      );
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...state, posts: sanitisedPosts })
-      );
-    } catch {
-      // Ignore storage quota errors
+    testFirestoreConnection().then((res) => {
+      if (!res.ok && res.message) {
+        setFirebaseError(res.message);
+      }
+    });
+  }, []);
+
+  // Listen to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setCurrentUser(null);
+        setPosts([]);
+        setStories([]);
+        setUserFriends([]);
+        setDiscoverableUsers([]);
+        setGroups([]);
+        setNotifications([]);
+        setChatSummaries([]);
+        setActiveMessages([]);
+        setActiveChatId(null);
+        hasInitializedChatRef.current = false;
+        setAuthReady(true);
+        return;
+      }
+
+      try {
+        const profile = await ensureUserProfileAndSeed(fbUser);
+        setCurrentUser(profile);
+        setFirebaseError(null);
+        fetchDiscoverableUsers(fbUser.uid).then(setDiscoverableUsers);
+      } catch (err) {
+        const raw =
+          err instanceof Error
+            ? err.message
+            : 'Could not load your profile from Firestore.';
+        setFirebaseError(getFriendlyFirestoreMessage(raw));
+      } finally {
+        setAuthReady(true);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Real-time Firestore subscriptions for authenticated user
+  useEffect(() => {
+    if (!currentUser) return;
+    const uid = currentUser.id;
+    const handleSubError = (msg: string) => {
+      setFirebaseError((prev) => prev || msg);
+    };
+
+    const unsubPosts = subscribePosts(uid, setPosts, handleSubError);
+    const unsubStories = subscribeStories(uid, setStories, handleSubError);
+    const unsubGroups = subscribeGroups(uid, setGroups, handleSubError);
+    const unsubFriends = subscribeUserFriends(uid, setUserFriends, handleSubError);
+    const unsubNotifs = subscribeUserNotifications(
+      uid,
+      setNotifications,
+      handleSubError
+    );
+    const unsubChats = subscribeUserChats(
+      uid,
+      (summaries) => {
+        setChatSummaries(summaries);
+        if (!hasInitializedChatRef.current && summaries.length > 0) {
+          hasInitializedChatRef.current = true;
+          setActiveChatId(summaries[0].id);
+        }
+      },
+      handleSubError
+    );
+
+    return () => {
+      unsubPosts();
+      unsubStories();
+      unsubGroups();
+      unsubFriends();
+      unsubNotifs();
+      unsubChats();
+    };
+  }, [currentUser?.id]);
+
+  // Real-time message subscription for currently active chat thread
+  useEffect(() => {
+    if (!currentUser || !activeChatId) {
+      setActiveMessages([]);
+      return;
     }
-  }, [state]);
 
-  const currentUser =
-    state.users.find((u) => u.id === state.currentUserId) ?? null;
+    const unsubMsgs = subscribeChatMessages(
+      activeChatId,
+      setActiveMessages,
+      (msg) => setFirebaseError((prev) => prev || msg)
+    );
 
-  const handleLoginSuccess = (user: UserProfile) => {
-    setState((prev) => ({ ...prev, currentUserId: user.id }));
-    setActiveTab('home');
-  };
+    return () => unsubMsgs();
+  }, [currentUser?.id, activeChatId]);
 
-  const handleSignupSuccess = (newUser: UserProfile) => {
-    setState((prev) => ({
-      ...prev,
-      users: [...prev.users, newUser],
-      currentUserId: newUser.id,
+  // Clear unread counter when viewing an active chat in Messages tab
+  useEffect(() => {
+    if (!currentUser || activeTab !== 'messages' || !activeChatId) return;
+    const current = chatSummaries.find((c) => c.id === activeChatId);
+    if (current && current.unreadCount > 0) {
+      markThreadReadInFirestore(activeChatId, currentUser.id);
+    }
+  }, [activeTab, activeChatId, chatSummaries, currentUser]);
+
+  // Merge personal friends list with other registered MOOD users
+  const friends = useMemo<FriendPerson[]>(() => {
+    const existingIds = new Set(userFriends.map((f) => f.id));
+    const extras = discoverableUsers.filter((u) => !existingIds.has(u.id));
+    return [...userFriends, ...extras];
+  }, [userFriends, discoverableUsers]);
+
+  // Combine chat thread headers with live messages for the active thread
+  const chats = useMemo<ChatThread[]>(() => {
+    return chatSummaries.map((thread) => ({
+      ...thread,
+      messages: thread.id === activeChatId ? activeMessages : [],
     }));
-    setActiveTab('home');
+  }, [chatSummaries, activeChatId, activeMessages]);
+
+  const handleLogout = async () => {
+    try {
+      setShowSplash(false);
+      await logoutUser();
+      setActiveTab('home');
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Failed to log out.'
+      );
+    }
   };
 
-  const handleLogout = () => {
-    setState((prev) => ({ ...prev, currentUserId: null }));
-    setActiveTab('home');
-  };
+  if (!authReady || (!currentUser && showSplash)) {
+    return <SplashScreen />;
+  }
 
   if (!currentUser) {
-    if (showSplash) {
-      return <SplashScreen />;
-    }
     return (
       <AuthScreen
-        existingUsers={state.users}
-        onLoginSuccess={handleLoginSuccess}
-        onSignupSuccess={handleSignupSuccess}
         theme={theme}
         onToggleTheme={toggleTheme}
+        externalError={firebaseError}
       />
     );
   }
 
-  const pendingRequestsCount = state.friends.filter(
+  const pendingRequestsCount = friends.filter(
     (f) => f.status === 'incoming_request'
   ).length;
-  const unreadMessagesCount = state.chats.reduce(
-    (sum, c) => sum + c.unreadCount,
-    0
-  );
-  const unreadNotificationsCount = state.notifications.filter(
-    (n) => !n.read
-  ).length;
+  const unreadMessagesCount = chats.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
 
   const navItems: {
     id: NavTab;
@@ -232,381 +314,239 @@ export default function App() {
     { id: 'profile', label: 'Profile', icon: User },
   ];
 
-  const handleCreatePost = (payload: {
+  const handleCreatePost = async (payload: {
     text: string;
     mood: MoodType;
     mediaType: PostMediaType;
     mediaUrl?: string;
   }) => {
-    const newPost: MoodPost = {
-      id: `post-${Date.now()}`,
-      authorId: currentUser.id,
-      authorName: currentUser.name,
-      authorCity: currentUser.city,
-      authorAvatar: currentUser.avatarUrl,
-      timeAgo: 'Just now',
-      createdAt: Date.now(),
-      mood: payload.mood,
-      mediaType: payload.mediaType,
-      text: payload.text,
-      mediaUrl: payload.mediaUrl,
-      videoDuration: payload.mediaType === 'video' ? '0:15' : undefined,
-      likes: 0,
-      likedByMe: false,
-      shares: 0,
-      comments: [],
-    };
-
-    setState((prev) => ({
-      ...prev,
-      posts: [newPost, ...prev.posts],
-    }));
-
-    if (activeMoodFilter !== 'all' && activeMoodFilter !== payload.mood) {
-      setActiveMoodFilter('all');
+    try {
+      const safeMediaUrl =
+        payload.mediaUrl && !payload.mediaUrl.startsWith('blob:')
+          ? payload.mediaUrl
+          : undefined;
+      await createPostInFirestore(currentUser, {
+        ...payload,
+        mediaUrl: safeMediaUrl,
+      });
+      if (activeMoodFilter !== 'all' && activeMoodFilter !== payload.mood) {
+        setActiveMoodFilter('all');
+      }
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not publish post.'
+      );
     }
   };
 
-  const handleToggleLike = (postId: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              likedByMe: !post.likedByMe,
-              likes: post.likedByMe ? Math.max(0, post.likes - 1) : post.likes + 1,
-            }
-          : post
-      ),
-    }));
-  };
-
-  const handleAddComment = (postId: string, text: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              comments: [
-                ...post.comments,
-                {
-                  id: `c-${Date.now()}`,
-                  authorId: currentUser.id,
-                  authorName: currentUser.name,
-                  authorAvatar: currentUser.avatarUrl,
-                  text,
-                  timeAgo: 'Just now',
-                },
-              ],
-            }
-          : post
-      ),
-    }));
-  };
-
-  const handleSharePost = (postId: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((post) =>
-        post.id === postId ? { ...post, shares: post.shares + 1 } : post
-      ),
-    }));
-  };
-
-  const handleAddStory = (caption: string, mood: MoodType) => {
-    const newStory: StoryItem = {
-      id: `story-${Date.now()}`,
-      userId: currentUser.id,
-      userName: currentUser.name,
-      avatarUrl: currentUser.avatarUrl,
-      caption,
-      mood,
-      timeAgo: 'Just now',
-      viewed: false,
-    };
-    setState((prev) => ({
-      ...prev,
-      stories: [newStory, ...prev.stories],
-    }));
-  };
-
-  const handleViewStory = (storyId: string) => {
-    setState((prev) => ({
-      ...prev,
-      stories: prev.stories.map((s) =>
-        s.id === storyId ? { ...s, viewed: true } : s
-      ),
-    }));
-  };
-
-  const handleAcceptRequest = (personId: string) => {
-    setState((prev) => ({
-      ...prev,
-      friends: prev.friends.map((f) =>
-        f.id === personId ? { ...f, status: 'friend' } : f
-      ),
-    }));
-  };
-
-  const handleDeclineRequest = (personId: string) => {
-    setState((prev) => ({
-      ...prev,
-      friends: prev.friends.map((f) =>
-        f.id === personId ? { ...f, status: 'suggestion' } : f
-      ),
-    }));
-  };
-
-  const handleAddFriend = (personId: string) => {
-    setState((prev) => ({
-      ...prev,
-      friends: prev.friends.map((f) =>
-        f.id === personId ? { ...f, status: 'outgoing_request' } : f
-      ),
-    }));
-  };
-
-  const handleCancelRequest = (personId: string) => {
-    setState((prev) => ({
-      ...prev,
-      friends: prev.friends.map((f) =>
-        f.id === personId ? { ...f, status: 'suggestion' } : f
-      ),
-    }));
-  };
-
-  const handleMessageFriend = (person: FriendPerson) => {
-    const existing = state.chats.find((c) => c.participantId === person.id);
-    if (existing) {
-      setActiveChatId(existing.id);
-      setState((prev) => ({
-        ...prev,
-        chats: prev.chats.map((c) =>
-          c.id === existing.id ? { ...c, unreadCount: 0 } : c
-        ),
-      }));
-    } else {
-      const newThread: ChatThread = {
-        id: `chat-${person.id}`,
-        participantId: person.id,
-        participantName: person.name,
-        participantCity: person.city,
-        participantAvatar: person.avatarUrl,
-        online: true,
-        unreadCount: 0,
-        messages: [
-          {
-            id: `m-${Date.now()}`,
-            senderId: person.id,
-            text: `مرحبا ${currentUser.name.split(' ')[0]}! كيداير(ة) اليوم؟`,
-            timestamp: 'Now',
-          },
-        ],
-      };
-      setState((prev) => ({
-        ...prev,
-        chats: [newThread, ...prev.chats],
-      }));
-      setActiveChatId(newThread.id);
+  const handleToggleLike = async (postId: string) => {
+    const post = posts.find((p) => p.id === postId);
+    if (!post) return;
+    try {
+      await togglePostLikeInFirestore(postId, currentUser.id, post.likedByMe);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not update reaction.'
+      );
     }
-    setActiveTab('messages');
   };
 
-  const handleToggleJoinGroup = (groupId: string) => {
-    setState((prev) => ({
-      ...prev,
-      groups: prev.groups.map((g) =>
-        g.id === groupId
-          ? {
-              ...g,
-              joined: !g.joined,
-              membersCount: g.joined ? g.membersCount - 1 : g.membersCount + 1,
-            }
-          : g
-      ),
-    }));
+  const handleAddComment = async (postId: string, text: string) => {
+    try {
+      await addPostCommentInFirestore(postId, currentUser, text);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not post comment.'
+      );
+    }
   };
 
-  const handleCreateGroup = (payload: {
+  const handleSharePost = async (postId: string) => {
+    try {
+      await sharePostInFirestore(postId);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not share post.'
+      );
+    }
+  };
+
+  const handleAddStory = async (caption: string, mood: MoodType) => {
+    try {
+      await createStoryInFirestore(currentUser, caption, mood);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not publish story.'
+      );
+    }
+  };
+
+  const handleViewStory = async (storyId: string) => {
+    await markStoryViewedInFirestore(storyId, currentUser.id);
+  };
+
+  const handleAcceptRequest = async (personId: string) => {
+    const person = friends.find((f) => f.id === personId);
+    if (!person) return;
+    try {
+      await updateFriendStatusInFirestore(currentUser.id, person, 'friend');
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not accept friend request.'
+      );
+    }
+  };
+
+  const handleDeclineRequest = async (personId: string) => {
+    const person = friends.find((f) => f.id === personId);
+    if (!person) return;
+    try {
+      await updateFriendStatusInFirestore(currentUser.id, person, 'suggestion');
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not decline friend request.'
+      );
+    }
+  };
+
+  const handleAddFriend = async (personId: string) => {
+    const person = friends.find((f) => f.id === personId);
+    if (!person) return;
+    try {
+      await updateFriendStatusInFirestore(
+        currentUser.id,
+        person,
+        'outgoing_request'
+      );
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not send friend request.'
+      );
+    }
+  };
+
+  const handleCancelRequest = async (personId: string) => {
+    const person = friends.find((f) => f.id === personId);
+    if (!person) return;
+    try {
+      await updateFriendStatusInFirestore(currentUser.id, person, 'suggestion');
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not cancel request.'
+      );
+    }
+  };
+
+  const handleMessageFriend = async (person: FriendPerson) => {
+    try {
+      const threadId = await ensureChatThreadInFirestore(currentUser, person);
+      hasInitializedChatRef.current = true;
+      setActiveChatId(threadId);
+      setActiveTab('messages');
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not open chat.'
+      );
+    }
+  };
+
+  const handleToggleJoinGroup = async (groupId: string) => {
+    const grp = groups.find((g) => g.id === groupId);
+    if (!grp) return;
+    try {
+      await toggleJoinGroupInFirestore(groupId, currentUser.id, grp.joined);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not update group membership.'
+      );
+    }
+  };
+
+  const handleCreateGroup = async (payload: {
     name: string;
     arabicTitle: string;
     category: string;
     description: string;
   }) => {
-    const newGroup: MoodGroup = {
-      id: `grp-${Date.now()}`,
-      name: payload.name,
-      arabicTitle: payload.arabicTitle,
-      category: payload.category,
-      description: payload.description,
-      membersCount: 1,
-      joined: true,
-    };
-    setState((prev) => ({
-      ...prev,
-      groups: [newGroup, ...prev.groups],
-    }));
+    try {
+      await createGroupInFirestore(currentUser.id, payload);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not create group.'
+      );
+    }
   };
 
   const handleSelectChatThread = (threadId: string | null) => {
+    hasInitializedChatRef.current = true;
     setActiveChatId(threadId);
     if (threadId) {
-      setState((prev) => ({
-        ...prev,
-        chats: prev.chats.map((c) =>
-          c.id === threadId ? { ...c, unreadCount: 0 } : c
-        ),
-      }));
+      markThreadReadInFirestore(threadId, currentUser.id);
     }
   };
 
-  useEffect(() => {
-    if (activeTab === 'messages' && activeChatId) {
-      setState((prev) => {
-        const current = prev.chats.find((c) => c.id === activeChatId);
-        if (!current || current.unreadCount === 0) return prev;
-        return {
-          ...prev,
-          chats: prev.chats.map((c) =>
-            c.id === activeChatId ? { ...c, unreadCount: 0 } : c
-          ),
-        };
-      });
+  const handleSendMessage = async (threadId: string, text: string) => {
+    const thread = chats.find((c) => c.id === threadId);
+    if (!thread) return;
+    try {
+      await sendMessageInFirestore(
+        threadId,
+        currentUser.id,
+        thread.participantId,
+        text
+      );
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not send message.'
+      );
     }
-  }, [activeTab, activeChatId]);
-
-  const handleSendMessage = (threadId: string, text: string) => {
-    const nowTime = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    setState((prev) => ({
-      ...prev,
-      chats: prev.chats.map((c) =>
-        c.id === threadId
-          ? {
-              ...c,
-              unreadCount: 0,
-              messages: [
-                ...c.messages,
-                {
-                  id: `msg-${Date.now()}`,
-                  senderId: currentUser.id,
-                  text,
-                  timestamp: nowTime,
-                },
-              ],
-            }
-          : c
-      ),
-    }));
-
-    // Simulated natural Darija response
-    const replies = [
-      'واخا مزيان بزاف! نتواصلو من بعد إن شاء الله 👌',
-      'ههه بالصح! عجبني هادشي لي قلتي 😄',
-      'تبارك الله عليك، كلشي واضح 👍',
-    ];
-    const replyText = replies[Math.floor(Math.random() * replies.length)];
-
-    window.setTimeout(() => {
-      setState((prev) => ({
-        ...prev,
-        chats: prev.chats.map((c) =>
-          c.id === threadId
-            ? {
-                ...c,
-                messages: [
-                  ...c.messages,
-                  {
-                    id: `msg-reply-${Date.now()}`,
-                    senderId: c.participantId,
-                    text: replyText,
-                    timestamp: new Date().toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }),
-                  },
-                ],
-              }
-            : c
-        ),
-      }));
-    }, 900);
   };
 
-  const handleMarkAllRead = () => {
-    setState((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
-    }));
+  const handleMarkAllRead = async () => {
+    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+    await markAllNotificationsReadInFirestore(currentUser.id, unreadIds);
   };
 
-  const handleClickNotification = (notifId: string, targetTab: NavTab) => {
-    setState((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) =>
-        n.id === notifId ? { ...n, read: true } : n
-      ),
-    }));
+  const handleClickNotification = async (notifId: string, targetTab: NavTab) => {
+    await markNotificationReadInFirestore(currentUser.id, notifId);
     setActiveTab(targetTab);
   };
 
-  const handleUpdateProfile = (updates: Partial<UserProfile>) => {
-    setState((prev) => {
-      const updatedUsers = prev.users.map((u) =>
-        u.id === currentUser.id ? { ...u, ...updates } : u
+  const handleUpdateProfile = async (updates: Partial<UserProfile>) => {
+    const myPostIds = posts
+      .filter((p) => p.authorId === currentUser.id)
+      .map((p) => p.id);
+    const myStoryIds = stories
+      .filter((s) => s.userId === currentUser.id)
+      .map((s) => s.id);
+    try {
+      await updateUserProfileInFirestore(
+        currentUser,
+        updates,
+        myPostIds,
+        myStoryIds
       );
-      const updatedPosts = prev.posts.map((p) => ({
-        ...p,
-        ...(p.authorId === currentUser.id
-          ? {
-              authorName: updates.name ?? p.authorName,
-              authorCity: updates.city ?? p.authorCity,
-              authorAvatar: updates.avatarUrl ?? p.authorAvatar,
-            }
-          : {}),
-        comments: p.comments.map((c) =>
-          c.authorId === currentUser.id
-            ? {
-                ...c,
-                authorName: updates.name ?? c.authorName,
-                authorAvatar: updates.avatarUrl ?? c.authorAvatar,
-              }
-            : c
-        ),
-      }));
-      const updatedStories = prev.stories.map((s) =>
-        s.userId === currentUser.id
-          ? {
-              ...s,
-              userName: updates.name ?? s.userName,
-              avatarUrl: updates.avatarUrl ?? s.avatarUrl,
-            }
-          : s
+      setCurrentUser((prev) => (prev ? { ...prev, ...updates } : prev));
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not update profile.'
       );
-      return {
-        ...prev,
-        users: updatedUsers,
-        posts: updatedPosts,
-        stories: updatedStories,
-      };
-    });
+    }
   };
 
-  const handleDeletePost = (postId: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.filter((p) => p.id !== postId),
-    }));
+  const handleDeletePost = async (postId: string) => {
+    try {
+      await deletePostInFirestore(postId);
+    } catch (err) {
+      setFirebaseError(
+        err instanceof Error ? err.message : 'Could not delete post.'
+      );
+    }
   };
 
-  const myPosts = state.posts.filter((p) => p.authorId === currentUser.id);
-  const friendsCount = state.friends.filter((f) => f.status === 'friend').length;
-  const groupsCount = state.groups.filter((g) => g.joined).length;
+  const myPosts = posts.filter((p) => p.authorId === currentUser.id);
+  const friendsCount = friends.filter((f) => f.status === 'friend').length;
+  const groupsCount = groups.filter((g) => g.joined).length;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100 pb-20 lg:pb-8 transition-colors">
@@ -753,7 +693,7 @@ export default function App() {
             </div>
             <div className="space-y-1">
               {MOOD_OPTIONS.map((mood) => {
-                const count = state.posts.filter((p) => p.mood === mood.id).length;
+                const count = posts.filter((p) => p.mood === mood.id).length;
                 const isSelected =
                   activeTab === 'home' && activeMoodFilter === mood.id;
                 return (
@@ -786,11 +726,34 @@ export default function App() {
 
         {/* Center Active Screen */}
         <main className="flex-1 min-w-0 max-w-2xl mx-auto w-full">
+          {firebaseError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start justify-between gap-3 text-xs text-amber-800 dark:text-amber-200"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle
+                  className="h-4 w-4 text-amber-500 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>{firebaseError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFirebaseError(null)}
+                aria-label="Dismiss Firebase warning"
+                className="text-amber-600 dark:text-amber-300 hover:opacity-80 shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {activeTab === 'home' && (
             <HomeFeed
               currentUser={currentUser}
-              posts={state.posts}
-              stories={state.stories}
+              posts={posts}
+              stories={stories}
               activeMoodFilter={activeMoodFilter}
               searchQuery={searchQuery}
               onSelectMoodFilter={setActiveMoodFilter}
@@ -805,7 +768,7 @@ export default function App() {
 
           {activeTab === 'friends' && (
             <FriendsView
-              friends={state.friends}
+              friends={friends}
               onAcceptRequest={handleAcceptRequest}
               onDeclineRequest={handleDeclineRequest}
               onAddFriend={handleAddFriend}
@@ -816,7 +779,7 @@ export default function App() {
 
           {activeTab === 'groups' && (
             <GroupsView
-              groups={state.groups}
+              groups={groups}
               onToggleJoin={handleToggleJoinGroup}
               onCreateGroup={handleCreateGroup}
             />
@@ -825,8 +788,8 @@ export default function App() {
           {activeTab === 'messages' && (
             <MessagesView
               currentUser={currentUser}
-              threads={state.chats}
-              friends={state.friends}
+              threads={chats}
+              friends={friends}
               activeThreadId={activeChatId}
               onSelectThread={handleSelectChatThread}
               onStartChatWithFriend={handleMessageFriend}
@@ -836,7 +799,7 @@ export default function App() {
 
           {activeTab === 'notifications' && (
             <NotificationsView
-              notifications={state.notifications}
+              notifications={notifications}
               onMarkAllRead={handleMarkAllRead}
               onClickNotification={handleClickNotification}
             />
@@ -882,12 +845,11 @@ export default function App() {
               </button>
             </div>
 
-            {state.friends.filter((f) => f.status === 'incoming_request')
-              .length === 0 ? (
+            {friends.filter((f) => f.status === 'incoming_request').length === 0 ? (
               <p className="text-xs text-slate-500">All requests handled.</p>
             ) : (
               <div className="space-y-3">
-                {state.friends
+                {friends
                   .filter((f) => f.status === 'incoming_request')
                   .slice(0, 2)
                   .map((person) => (
@@ -939,7 +901,7 @@ export default function App() {
             </div>
 
             <div className="space-y-1.5">
-              {state.friends
+              {friends
                 .filter((f) => f.status === 'friend')
                 .map((friend) => (
                   <button
@@ -984,7 +946,9 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  active
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <div className="relative">

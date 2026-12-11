@@ -2,6 +2,7 @@ import { Camera, ChevronRight, Code2, Edit3, LogOut, MapPin, Phone, Settings, Tr
 import { useRef, useState } from 'react';
 import { MOOD_OPTIONS } from '../data/moroccanSeed';
 import type { MoodPost, UserProfile } from '../types/mood';
+import { compressImageFile } from '../utils/imageCompress';
 import { AboutDeveloperView } from './AboutDeveloperView';
 import { MoodVideoPlayer } from './MoodVideoPlayer';
 import { SettingsView } from './SettingsView';
@@ -44,16 +45,15 @@ export function ProfileView({
     setEditing(true);
   };
 
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarDraft(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 192, 0.78);
+      setAvatarDraft(compressed);
+    } catch {
+      // Ignore invalid image files
+    }
   };
 
   const handleSave = (e: React.FormEvent) => {
